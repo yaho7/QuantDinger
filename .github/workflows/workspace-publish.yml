@@ -47,14 +47,20 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
+          # Export layers directly from BuildKit to GHCR instead of via the runner's Docker store.
+          docker buildx create --driver docker-container --use --bootstrap
           publish() {
-            local component="$1" context="$2"
+            local component="$1" context="$2" attempt
             shift 2
-            docker buildx build --platform "linux/$ARCH" --push \
-              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-              --tag "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/quantdinger-$component:sha-$GITHUB_SHA-$ARCH" \
-              "$@" "$context"
+            for attempt in 1 2 3; do
+              docker buildx build --platform "linux/$ARCH" --push \
+                --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+                --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+                --tag "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/quantdinger-$component:sha-$GITHUB_SHA-$ARCH" \
+                "$@" "$context" && return 0
+              if [[ "$attempt" -lt 3 ]]; then sleep "$((attempt * 10))"; fi
+            done
+            return 1
           }
           publish workspace extensions/workspace/service
           publish frontend "$RUNNER_TEMP/vue" --build-arg NODE_IMAGE=node:22-alpine \
