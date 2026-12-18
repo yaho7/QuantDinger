@@ -422,7 +422,7 @@ def parse_alpaca(payload: Dict[str, Any]) -> List[ExecutionEvent]:
         return []
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     event_name = str(data.get("event") or "")
-    if event_name not in {"fill", "partial_fill", "rejected"}:
+    if event_name not in {"fill", "partial_fill", "rejected", "canceled", "expired"}:
         return []
     order = data.get("order") if isinstance(data.get("order"), dict) else {}
     qty = as_float(data.get("qty"))

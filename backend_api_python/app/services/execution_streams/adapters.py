@@ -844,8 +844,10 @@ class AlpacaExecutionAdapter(PrivateWebSocketAdapter):
         return False
 
     def url(self) -> str:
-        paper = bool(self.config.get("paper", self.config.get("paper_trading", True)))
-        return "wss://paper-api.alpaca.markets/stream" if paper else "wss://api.alpaca.markets/stream"
+        from app.services.live_trading.factory import exchange_trading_environment
+
+        is_live = exchange_trading_environment(self.config, "alpaca") == "live"
+        return "wss://api.alpaca.markets/stream" if is_live else "wss://paper-api.alpaca.markets/stream"
 
     def on_open_messages(self) -> List[Dict[str, Any]]:
         return [{

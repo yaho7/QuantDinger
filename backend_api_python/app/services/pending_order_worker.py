@@ -491,7 +491,6 @@ class PendingOrderWorker(
         if not isinstance(client, supported) and (AlpacaClient is None or not isinstance(client, AlpacaClient)):
             return
 
-        dispatch_requested_cancel(client, row, payload, exchange_config)
         result = (
             client.get_order_status(exchange_order_id)
             if exchange_order_id
@@ -499,6 +498,7 @@ class PendingOrderWorker(
         )
         if not exchange_order_id and str(result.order_id or "").strip():
             exchange_order_id = str(result.order_id)
+            row = {**row, "exchange_order_id": exchange_order_id}
             self._bind_reconciled_exchange_order_id(
                 order_id=order_id,
                 exchange_id=exchange_id,
@@ -507,6 +507,9 @@ class PendingOrderWorker(
                 exchange_order_id=exchange_order_id,
                 observed_filled=float(result.filled or 0.0),
             )
+        if payload.get("strategy_cancel_requested") and exchange_order_id:
+            dispatch_requested_cancel(client, row, payload, exchange_config)
+            result = client.get_order_status(exchange_order_id)
         status = str(result.status or "").strip().lower()
         cumulative_filled = float(result.filled or 0.0)
         cumulative_avg = float(result.avg_price or 0.0)
@@ -2703,15 +2706,35 @@ class PendingOrderWorker(
                 signal_type=str(signal_type or ""),
                 entry_price=protection_ref,
             )
+            sizing_cfg = payload.get("sizing") if isinstance(payload.get("sizing"), dict) else {}
+            # Dollar-sized exits could sell more than the owned shares if prices move.
+            # Keep the exact guarded quantity for all reductions and covers.
+            use_alpaca_notional = (
+                broker_name == "alpaca"
+                and order_type == "market"
+                and sig in {"open_long", "add_long"}
+                and str(sizing_cfg.get("sizing_mode") or "").strip().lower() == "notional"
+            )
             protection_kwargs = {"reference_price": ref_price} if broker_name == "forthright" else {}
-            if broker_name == "alpaca" and market_type_for_client == "USStock" and _stock_protection(payload, exchange_config, amount, stop_price, take_price):
+            if (
+                broker_name == "alpaca"
+                and market_type_for_client == "USStock"
+                and _stock_protection(payload, exchange_config, amount, stop_price, take_price)
+            ):
                 protection_kwargs = {
                     "stop_loss_price": stop_price,
                     "take_profit_price": take_price,
                 }
             submit_started = time.monotonic()
+            # An eligible native bracket needs a quantity-based parent order.
+            use_alpaca_notional = use_alpaca_notional and not protection_kwargs
+            order_size_kwargs = (
+                {"quantity": 0.0, "notional": sizing_cfg.get("notional")}
+                if use_alpaca_notional
+                else {"quantity": amount}
+            )
             result = submit_broker_order(
-                client, symbol=symbol, side=action, quantity=amount,
+                client, symbol=symbol, side=action, **order_size_kwargs,
                 market_type=market_type_for_client, client_order_id=client_order_id,
                 order_type=order_type, limit_price=limit_price, protection=protection_kwargs,
                 session_market=mc, queued_at=order_row.get("created_at"),
@@ -2766,7 +2789,10 @@ class PendingOrderWorker(
                 filled=filled,
                 avg_price=avg_price,
                 executed_at=executed_at if filled > 0 else None,
-                final_filled=is_final_fill(amount, filled, avg_price, result.status),
+                final_filled=(
+                    is_final_fill(amount, filled, avg_price, result.status)
+                    and (not use_alpaca_notional or normalize_live_order_status(result.status) == "filled")
+                ),
                 client_order_id=str((result.raw or {}).get("client_order_id") or client_order_id),
             )
             if broker_name == "forthright":

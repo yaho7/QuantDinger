@@ -209,3 +209,14 @@ def test_worker_broker_and_fill_record_receive_only_owned_quantity(scenario, mon
     assert submissions[0]["market_type"] == "USStock"
     assert fills[0]["filled"] == pytest.approx(10)
     assert sent[0]["final_filled"] is True
+
+
+@pytest.mark.parametrize("side", ["long", "short"])
+def test_alpaca_exit_respects_zero_available_inventory(scenario, side):
+    scenario.side = side
+    scenario.kwargs["signal_type"] = f"close_{side}"
+    scenario.client.get_positions = lambda **kw: [
+        dict(symbol="NVDA", quantity=scenario.account, side=side, qty_available=0)
+    ]
+    with pytest.raises(ValueError, match="noStrategyInventory"):
+        guard.guarded_alpaca_quantity(**scenario.kwargs)

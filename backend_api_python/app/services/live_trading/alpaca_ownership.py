@@ -91,7 +91,10 @@ def guarded_alpaca_quantity(*, client, strategy_id, user_id, credential_id, symb
         if side not in account:
             raise ValueError("positionOwnership.snapshotUnavailable")
         account[side] += abs(qty)
-        if exchange_id == "forthright":
+        if exchange_id == "alpaca":
+            reported = abs(_quantity(row.get("qty_available", qty)))
+            sellable[side] += min(abs(qty), reported)
+        elif exchange_id == "forthright":
             reported = row.get("salable_qty", row.get("available_qty", abs(qty)))
             sellable[side] += max(0.0, min(abs(qty), _quantity(reported)))
     allocations = list_strategy_allocations_for_account(
@@ -126,14 +129,14 @@ def guarded_alpaca_quantity(*, client, strategy_id, user_id, credential_id, symb
         raise ValueError("positionOwnership.invalidRepairRequest")
     available = max(0.0, account[side] - max(0.0, total - own))
     quantity = min(amount, own, available)
-    if exchange_id == "forthright":
+    if exchange_id in {"alpaca", "forthright"}:
         quantity = min(quantity, sellable[side])
     if quantity < amount:
         logger.info(
             "Broker exit quantity capped: exchange=%s strategy_id=%s pending_id=%s "
             "symbol=%s requested=%s owned=%s allocated=%s account=%s sellable=%s capped=%s",
             exchange_id, strategy_id, order_id, symbol, amount, own, total,
-            account[side], sellable[side] if exchange_id == "forthright" else None, quantity,
+            account[side], sellable[side] if exchange_id in {"alpaca", "forthright"} else None, quantity,
         )
     if quantity <= 1e-8:
         raise ValueError("positionOwnership.noStrategyInventory")

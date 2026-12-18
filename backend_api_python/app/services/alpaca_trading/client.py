@@ -9,7 +9,7 @@ import time
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 import re
 from typing import Optional, Dict, Any, List, Union
 from urllib.parse import urlsplit, urlunsplit
@@ -85,6 +85,33 @@ def _normalize_equity_price(value: Any) -> float:
         return 0.0
     increment = Decimal("0.01") if price >= Decimal("1") else Decimal("0.0001")
     return order_number(price.quantize(increment, rounding=ROUND_HALF_UP))
+
+
+def _is_fractional_quantity(value: float) -> bool:
+    qty = abs(float(value or 0.0))
+    return not qty.is_integer()
+
+
+def _normalize_equity_quantity(value: Any) -> float:
+    qty = Decimal(str(order_number(value, allow_zero=True)))
+    if qty <= 0:
+        return 0.0
+    # Alpaca accepts up to 9 decimal places for fractional US equity share quantities.
+    normalized = qty.quantize(Decimal("0.000000001"), rounding=ROUND_DOWN)
+    if normalized <= 0:
+        raise ValueError("quickTrade.alpacaQuantityTooSmall")
+    return order_number(normalized)
+
+
+def _normalize_equity_notional(value: Any) -> float:
+    amount = Decimal(str(order_number(value, allow_zero=True)))
+    if amount <= 0:
+        return 0.0
+    # Alpaca requires USD notional orders to be rounded to cents and at least $1.00.
+    normalized = amount.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    if normalized < Decimal("1.00"):
+        raise ValueError("quickTrade.alpacaMinNotional")
+    return order_number(normalized)
 
 
 def _format_alpaca_error(err: Exception, *, context: str = "") -> str:
@@ -420,6 +447,22 @@ class AlpacaClient:
             "fee_status": "pending",
         }
 
+    def _sell_quantity(self, symbol: str, requested: float) -> float:
+        """Apply the long inventory cap before validating the final order size."""
+        for position in self._trading_client.get_all_positions():
+            if str(position.symbol).replace("/", "").upper() != symbol.replace("/", "").upper():
+                continue
+            held = float(position.qty)
+            if held <= 0:
+                # No long inventory to cap for a short entry.
+                continue
+            raw = getattr(position, "qty_available", None)
+            available = order_number(held if raw in (None, "") else raw, allow_zero=True)
+            if available <= 0:
+                raise ValueError("positionOwnership.noStrategyInventory")
+            return min(requested, held, available)
+        return requested
+
     def place_market_order(
         self,
         symbol: str,
@@ -436,7 +479,7 @@ class AlpacaClient:
         try:
             quantity = order_number(quantity, allow_zero=True)
             requested_quantity = quantity
-            requested_notional = order_number(notional, allow_zero=True)
+            original_notional = requested_notional = order_number(notional, allow_zero=True)
             take_profit_price = order_number(take_profit_price, allow_zero=True)
             stop_loss_price = order_number(stop_loss_price, allow_zero=True)
             if (requested_quantity > 0) == (requested_notional > 0):
@@ -444,27 +487,21 @@ class AlpacaClient:
             self._ensure_connected()
             modules = _ensure_alpaca()
             sym, asset_class = parse_symbol(symbol, market_hint=_market_hint_from_type(market_type))
+            if side.lower() == "sell" and quantity > 0:
+                quantity = self._sell_quantity(sym, quantity)
             if asset_class == "us_equity":
+                if requested_notional > 0:
+                    requested_notional = _normalize_equity_notional(requested_notional)
+                elif requested_quantity > 0:
+                    quantity = _normalize_equity_quantity(quantity)
                 asset = self._asset(sym)
                 if not bool(getattr(asset, "tradable", False)):
                     raise ValueError("quickTrade.alpacaAssetNotTradable")
-                if requested_notional > 0 and not bool(getattr(asset, "fractionable", False)):
+                is_fractional = requested_notional > 0 or _is_fractional_quantity(quantity)
+                if is_fractional and not bool(getattr(asset, "fractionable", False)):
                     raise ValueError("quickTrade.alpacaFractionalNotSupported")
-            if side.lower() == "sell" and requested_quantity > 0:
-                positions = self._trading_client.get_all_positions()
-                matching = next(
-                    (
-                        position
-                        for position in positions
-                        if str(getattr(position, "symbol", "") or "").replace("/", "").upper()
-                        == sym.replace("/", "").upper()
-                    ),
-                    None,
-                )
-                available_quantity = _num(getattr(matching, "qty", 0)) if matching else 0.0
-                if 0 < available_quantity < requested_quantity:
-                    quantity = available_quantity
-
+                if requested_notional > 0 and (take_profit_price > 0 or stop_loss_price > 0):
+                    raise ValueError("quickTrade.alpacaFractionalProtectionUnsupported")
             request_kwargs = {
                 "symbol": sym,
                 "side": modules["OrderSide"].BUY if side.lower() == "buy" else modules["OrderSide"].SELL,
@@ -522,7 +559,7 @@ class AlpacaClient:
                     "filled_qty": filled_qty,
                     "requested_qty": requested_quantity,
                     "submitted_qty": float(quantity) if requested_quantity > 0 else 0.0,
-                    "requested_notional": requested_notional,
+                    "requested_notional": original_notional,
                     "submitted_notional": requested_notional,
                     "submitted_at": str(order.submitted_at),
                     "client_order_id": str(getattr(order, "client_order_id", "") or client_order_id),
@@ -556,21 +593,19 @@ class AlpacaClient:
             self._ensure_connected()
             modules = _ensure_alpaca()
             sym, asset_class = parse_symbol(symbol, market_hint=_market_hint_from_type(market_type))
-            if side.lower() == "sell":
-                positions = self._trading_client.get_all_positions()
-                matching = next(
-                    (
-                        position
-                        for position in positions
-                        if str(getattr(position, "symbol", "") or "").replace("/", "").upper()
-                        == sym.replace("/", "").upper()
-                    ),
-                    None,
-                )
-                available_quantity = _num(getattr(matching, "qty", 0)) if matching else 0.0
-                if 0 < available_quantity < float(quantity):
-                    quantity = available_quantity
-
+            requested_quantity = quantity
+            if side.lower() == "sell" and quantity > 0:
+                quantity = self._sell_quantity(sym, quantity)
+            if asset_class == "us_equity":
+                quantity = _normalize_equity_quantity(quantity)
+                asset = self._asset(sym)
+                if not bool(getattr(asset, "tradable", False)):
+                    raise ValueError("quickTrade.alpacaAssetNotTradable")
+                is_fractional = _is_fractional_quantity(quantity)
+                if is_fractional and not bool(getattr(asset, "fractionable", False)):
+                    raise ValueError("quickTrade.alpacaFractionalNotSupported")
+                if is_fractional and extended_hours:
+                    raise ValueError("quickTrade.alpacaFractionalExtendedHoursUnsupported")
             request_kwargs = {
                 "symbol": sym,
                 "qty": quantity,
@@ -620,8 +655,12 @@ class AlpacaClient:
                 raw={
                     "id": str(order.id),
                     "status": status,
-                    "limit_price": price,
+                    "filled_qty": filled_qty,
+                    "requested_qty": requested_quantity,
+                    "submitted_qty": float(quantity),
+                    "limit_price": request_kwargs["limit_price"],
                     "extended_hours": extended_hours,
+                    "submitted_at": str(getattr(order, "submitted_at", "") or ""),
                     "client_order_id": str(getattr(order, "client_order_id", "") or client_order_id),
                     **self._order_commission_snapshot(order),
                     **self._protection_snapshot(order, take_profit_price, stop_loss_price),
@@ -637,7 +676,7 @@ class AlpacaClient:
             self._ensure_connected()
             order = self._trading_client.get_order_by_id(order_id)
             status = _enum_value(getattr(order, "status", "")).strip().lower()
-            if status not in {"new", "accepted", "pending_new", "partially_filled", "accepted_for_bidding"}:
+            if status not in {"new", "accepted", "pending_new", "partially_filled", "accepted_for_bidding", "held"}:
                 return False
             self._trading_client.cancel_order_by_id(order_id)
             logger.info(f"Alpaca order {_id_log_prefix(order_id)}... cancelled")
@@ -658,10 +697,14 @@ class AlpacaClient:
             avg_price = _num(getattr(order, "filled_avg_price", 0))
             raw = {
                 "id": str(getattr(order, "id", "") or ""),
+                "client_order_id": str(getattr(order, "client_order_id", "") or ""),
                 "status": status,
                 "filled_qty": filled_qty,
                 "filled_avg_price": avg_price,
                 "qty": _num(getattr(order, "qty", 0)),
+                "notional": _num(getattr(order, "notional", 0)),
+                "order_type": _enum_value(getattr(order, "order_type", None) or getattr(order, "type", "")),
+                "limit_price": _num(getattr(order, "limit_price", 0)),
                 "symbol": str(getattr(order, "symbol", "") or ""),
                 "side": _enum_value(getattr(order, "side", "")),
                 "submitted_at": str(getattr(order, "submitted_at", "") or ""),
@@ -785,7 +828,8 @@ class AlpacaClient:
                 or activity.get("execution_id")
                 or ""
             ).strip()
-            side = str(activity.get("side") or "").strip().lower()
+            raw_side = str(activity.get("side") or "").strip().lower()
+            side = "sell" if raw_side in {"sell_short", "sell_short_exempt"} else raw_side
             if not activity_id or not row_symbol or quantity <= 0 or price <= 0 or side not in {"buy", "sell"}:
                 continue
             executed_at = str(
@@ -898,6 +942,7 @@ class AlpacaClient:
                     "asset_class": _enum_value(getattr(p, "asset_class", "")),
                     "quantity": _num(getattr(p, "qty", 0)),
                     "qty": _num(getattr(p, "qty", 0)),
+                    "qty_available": _num(getattr(p, "qty_available", None), default=_num(getattr(p, "qty", 0))),
                     "avgCost": _num(getattr(p, "avg_entry_price", 0)),
                     "avg_entry_price": _num(getattr(p, "avg_entry_price", 0)),
                     "marketValue": _num(getattr(p, "market_value", 0)),
