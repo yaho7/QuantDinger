@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">Рабочая область стратегий</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">Перенос стратегий с ИИ</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — Открытая платформа количественных исследований с ИИ" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>ИИ-исследование → Python-стратегия → Бэктест → Учебная торговля → Реальная торговля</p>
   <p><strong><a href="https://ai.quantdinger.com">Попробовать онлайн</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">Смотреть демо</a> &nbsp;·&nbsp; <a href="#quick-start">Быстрая установка</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## Быстрый старт
 
+<a id="strategy-workspace"></a>
+
+### Развёртывание этой версии
+
+В редактор встроены Git, терминал и uv. Руководство по переносу охватывает Strategy API V2, Open Python, данные Schwab и заявки Alpaca на дробные акции или заданную сумму.
+
+**[Перенос стратегий с ИИ](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [Рабочая область стратегий ↗](docs/screenshots/strategy-workspace.png)
+
+Нужны Git, Python 3.10+ и Docker Compose v2 с поддержкой `!reset`. При каждом обновлении `main` публикуются образы серверной части, веб-интерфейса и рабочей области для Linux amd64 и arm64. Дождитесь успешной [сборки](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) нужного коммита и выполните команды на сервере.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+Откройте [QuantDinger](http://localhost:8888), войдите как администратор с данными из `.env`, смените пароль и откройте рабочую область в редакторе стратегий. По умолчанию ID администратора равен `1`. Для частных репозиториев задайте `WORKSPACE_GITHUB_CLIENT_ID` по [инструкции GitHub App](docs/deployment/STRATEGY_WORKSPACE.md). Импорт заменяет черновик одного файла без запуска стратегии.
+
+Перед обновлением сохраните резервные копии базы, `.env` и томов. Выполните `git pull --ff-only`, после публикации образов повторите `python3 scripts/workspace.py deploy`. Для сборки из исходников используйте `python3 scripts/workspace.py`. Проверить слияние с исходным проектом можно командой `python3 scripts/workspace.py check --check-upstream`.
+
+<details>
+<summary>Установка исходной версии без рабочей области</summary>
+
 **Windows и macOS** · [Программа запуска](docs/deployment/DESKTOP_LAUNCHER.md) · [Решение проблем](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [Установить Docker Desktop](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ docker compose ps
 CloudFormation поднимает стек на одном узле. Вход, затраты, резервные копии и откат описаны в [руководстве AWS](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md).
 
 <p align="right"><a href="#top">↑ Наверх</a></p>
+
+</details>
 
 <a id="overview"></a>
 

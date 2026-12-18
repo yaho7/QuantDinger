@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">戦略ワークスペース</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">AI 向け戦略移行ガイド</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — オープンソース AI クオンツリサーチ基盤" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>AI リサーチ → Python 戦略 → バックテスト → ペーパー取引 → 実取引</p>
   <p><strong><a href="https://ai.quantdinger.com">オンラインで試す</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">デモを見る</a> &nbsp;·&nbsp; <a href="#quick-start">クイックインストール</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## クイックスタート
 
+<a id="strategy-workspace"></a>
+
+### このフォークをデプロイする
+
+戦略エディターで Git、ターミナル、uv を使えます。移行ガイドでは Strategy API V2、Open Python、Schwab の相場データ、Alpaca の端株注文と金額指定注文を扱います。
+
+**[AI 向け戦略移行ガイド](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [戦略ワークスペース ↗](docs/screenshots/strategy-workspace.png)
+
+Git、Python 3.10 以上、`!reset` 対応の Docker Compose v2 が必要です。`main` へのプッシュごとにバックエンド、Web、ワークスペースの Linux amd64 と arm64 向けイメージを公開します。対象コミットの[ビルド](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml)が成功したら、サーバーで実行してください。
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+[QuantDinger](http://localhost:8888) を開き、`.env` の初期管理者情報でログインしてパスワードを変更します。戦略エディターでワークスペースを開きます。管理者 ID の既定値は `1` です。非公開リポジトリには [GitHub App の設定](docs/deployment/STRATEGY_WORKSPACE.md)に従い `WORKSPACE_GITHUB_CLIENT_ID` を指定します。インポートは単一ファイルの下書きだけを更新し、戦略を起動しません。
+
+更新前にデータベース、`.env`、ボリュームをバックアップし、`git pull --ff-only` を実行します。公開後に `python3 scripts/workspace.py deploy` を再実行します。ソースからのビルドには `python3 scripts/workspace.py`、上流とのマージの事前確認には `python3 scripts/workspace.py check --check-upstream` を使います。
+
+<details>
+<summary>このワークスペースを含まない上流版のインストール</summary>
+
 **Windows / macOS** · [デスクトップランチャー](docs/deployment/DESKTOP_LAUNCHER.md) · [トラブルシューティング](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [Docker Desktop をインストール](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ docker compose ps
 CloudFormation で単一ノードの構成を作成します。初回ログイン、費用、バックアップ、ロールバックは[デプロイガイド](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md)を参照してください。
 
 <p align="right"><a href="#top">↑ 先頭に戻る</a></p>
+
+</details>
 
 <a id="overview"></a>
 

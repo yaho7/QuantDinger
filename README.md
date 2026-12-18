@@ -13,6 +13,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">Strategy workspace</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">AI strategy migration guide</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — Open-Source AI Quant Research Platform" width="100%">
   </a>
@@ -20,6 +21,7 @@
   <p>Research with AI → Build in Python → Backtest → Paper trade → Go live</p>
   <p><strong><a href="https://ai.quantdinger.com">Try QuantDinger</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">Watch the demo</a> &nbsp;·&nbsp; <a href="#quick-start">Quick install</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -111,6 +113,29 @@
 <a id="quick-start"></a>
 
 ## Quick start
+
+<a id="strategy-workspace"></a>
+
+### Deploy this fork
+
+Use Git, a terminal and uv in the strategy editor. The migration guide covers Strategy API V2, Open Python, Schwab data and Alpaca fractional and notional orders.
+
+**[AI strategy migration guide](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [Strategy workspace ↗](docs/screenshots/strategy-workspace.png)
+
+Install Git, Python 3.10+ and Docker Compose v2 with `!reset` support. Wait for the [image build](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) for your commit to succeed. Each push to `main` publishes matching Linux amd64 and arm64 images for the backend, Web and workspace. Run deployment on the server.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+Open [QuantDinger](http://localhost:8888), sign in with the initial admin credentials from `.env`, change your password and open **Project workspace** in the strategy editor toolbar. The default workspace admin ID is `1`. For private repos, configure `WORKSPACE_GITHUB_CLIENT_ID` and follow the [GitHub App setup](docs/deployment/STRATEGY_WORKSPACE.md). Import replaces one draft file and never starts a strategy.
+
+For upgrades, back up your database, `.env` and volumes. Run `git pull --ff-only` and repeat `python3 scripts/workspace.py deploy` after publication. Use `python3 scripts/workspace.py` to build from source. Preview an upstream merge with `python3 scripts/workspace.py check --check-upstream`.
+
+<details>
+<summary>Upstream installation options without this workspace</summary>
 
 **Windows and macOS** · [Desktop launcher](docs/deployment/DESKTOP_LAUNCHER.md) · [Troubleshooting](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
@@ -230,6 +255,8 @@ and [upgrade and rollback guide](docs/deployment/UPGRADE_ROLLBACK.md).
 The Marketplace deployment uses CloudFormation to provision a single-node stack. See the [deployment and upgrade guide](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md) for setup, first login, backups, rollback, and costs.
 
 <p align="right"><a href="#top">↑ Back to top</a></p>
+
+</details>
 
 <a id="overview"></a>
 

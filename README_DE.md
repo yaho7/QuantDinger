@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">Strategie-Arbeitsbereich</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">Strategien mit KI migrieren</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — Open-Source-Plattform für KI-gestütztes Quant-Research" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>KI-Research → Python-Strategie → Backtest → Papierhandel → Live-Handel</p>
   <p><strong><a href="https://ai.quantdinger.com">Online ausprobieren</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">Demo ansehen</a> &nbsp;·&nbsp; <a href="#quick-start">Schnellinstallation</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## Schnellstart
 
+<a id="strategy-workspace"></a>
+
+### Diesen Fork bereitstellen
+
+Der Strategieeditor bietet Git, Terminal und uv. Der Leitfaden behandelt Strategy API V2, Open Python, Schwab-Kurse sowie Bruchstücke und Betragsorders bei Alpaca.
+
+**[Strategien mit KI migrieren](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [Strategie-Arbeitsbereich ↗](docs/screenshots/strategy-workspace.png)
+
+Voraussetzungen sind Git, Python ab 3.10 und Docker Compose v2 mit `!reset`. Jeder Push auf `main` veröffentlicht Images für Backend, Web und Arbeitsbereich für Linux amd64 und arm64. Nach erfolgreichem [Build](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) des Commits die Befehle auf dem Server ausführen.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+[QuantDinger](http://localhost:8888) öffnen, mit den anfänglichen Admin-Zugangsdaten aus `.env` anmelden, Passwort ändern und im Strategieeditor den Arbeitsbereich öffnen. Die Standard-ID ist `1`. Für private Repositories `WORKSPACE_GITHUB_CLIENT_ID` gemäß [GitHub-App-Anleitung](docs/deployment/STRATEGY_WORKSPACE.md) setzen. Der Import ersetzt einen Dateientwurf und startet keine Strategie.
+
+Vor einem Update Datenbank, `.env` und Volumes sichern. `git pull --ff-only` ausführen und nach Veröffentlichung `python3 scripts/workspace.py deploy` wiederholen. Lokal mit `python3 scripts/workspace.py` bauen. Einen Upstream-Merge mit `python3 scripts/workspace.py check --check-upstream` prüfen.
+
+<details>
+<summary>Upstream-Installation ohne diesen Arbeitsbereich</summary>
+
 **Windows und macOS** · [Desktop-Launcher](docs/deployment/DESKTOP_LAUNCHER.md) · [Fehlerbehebung](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [Docker Desktop installieren](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ Installationspfade für [Windows](docs/deployment/WINDOWS_INSTALLATION.md), [Lin
 CloudFormation stellt den Einzelknoten bereit. Hinweise zu Kosten, Erstanmeldung, Backups und Rollback finden Sie im [Bereitstellungsleitfaden](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md).
 
 <p align="right"><a href="#top">↑ Nach oben</a></p>
+
+</details>
 
 <a id="overview"></a>
 

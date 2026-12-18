@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">مساحة عمل الاستراتيجيات</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">دليل نقل الاستراتيجيات بمساعدة الذكاء الاصطناعي</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — منصة مفتوحة المصدر للأبحاث الكمية بالذكاء الاصطناعي" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>بحث بالذكاء الاصطناعي → استراتيجية Python → اختبار تاريخي → تداول تجريبي → تداول فعلي</p>
   <p><strong><a href="https://ai.quantdinger.com">جرّب عبر الإنترنت</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">شاهد العرض</a> &nbsp;·&nbsp; <a href="#quick-start">التثبيت السريع</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## البدء السريع
 
+<a id="strategy-workspace"></a>
+
+### نشر هذا الإصدار
+
+استخدم Git والطرفية وuv داخل محرّر الاستراتيجيات. يشرح الدليل Strategy API V2 وOpen Python وبيانات Schwab وأوامر Alpaca بالأسهم الكسرية أو بقيمة نقدية.
+
+**[دليل نقل الاستراتيجيات بمساعدة الذكاء الاصطناعي](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [مساحة عمل الاستراتيجيات ↗](docs/screenshots/strategy-workspace.png)
+
+تحتاج إلى Git وPython 3.10 أو أحدث وDocker Compose v2 مع دعم `!reset`. عند كل دفع إلى `main` تُنشر صور الخادم والويب ومساحة العمل لنظام Linux بمعماريتي amd64 وarm64. انتظر نجاح [بناء الصور](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) للإصدار المطلوب ثم نفّذ الأوامر على الخادم.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+افتح [QuantDinger](http://localhost:8888) وسجّل الدخول ببيانات المسؤول الأولية من `.env` وغيّر كلمة المرور ثم افتح مساحة العمل من محرّر الاستراتيجيات. معرّف المسؤول الافتراضي هو `1`. للمستودعات الخاصة اضبط `WORKSPACE_GITHUB_CLIENT_ID` وفق [دليل GitHub App](docs/deployment/STRATEGY_WORKSPACE.md). يستبدل الاستيراد مسودة ملف واحد دون تشغيل الاستراتيجية.
+
+قبل الترقية انسخ قاعدة البيانات وملف `.env` ووحدات التخزين احتياطيًا. نفّذ `git pull --ff-only` ثم أعد `python3 scripts/workspace.py deploy` بعد نشر الصور. للبناء من المصدر استخدم `python3 scripts/workspace.py`. لمعاينة الدمج مع المشروع الأصلي استخدم `python3 scripts/workspace.py check --check-upstream`.
+
+<details>
+<summary>خيارات تثبيت الإصدار الأصلي دون مساحة العمل</summary>
+
 **Windows وmacOS** · [مشغّل سطح المكتب](docs/deployment/DESKTOP_LAUNCHER.md) · [حل مشكلات التثبيت](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [تثبيت Docker Desktop](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ docker compose ps
 ينشئ CloudFormation بيئة على عقدة واحدة. راجع [دليل النشر](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md) للدخول والتكاليف والنسخ الاحتياطي والتراجع.
 
 <p align="right"><a href="#top">↑ العودة إلى الأعلى</a></p>
+
+</details>
 
 <a id="overview"></a>
 

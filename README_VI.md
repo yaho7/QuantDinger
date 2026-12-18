@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <strong><a href="README_VI.md">Tiếng Việt</a></strong>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">Không gian làm việc chiến lược</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">Hướng dẫn chuyển đổi chiến lược với AI</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — Nền tảng nghiên cứu định lượng AI mã nguồn mở" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>Nghiên cứu AI → Chiến lược Python → Kiểm thử → Giao dịch mô phỏng → Giao dịch thực</p>
   <p><strong><a href="https://ai.quantdinger.com">Trải nghiệm trực tuyến</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">Xem demo</a> &nbsp;·&nbsp; <a href="#quick-start">Cài đặt nhanh</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## Bắt đầu nhanh
 
+<a id="strategy-workspace"></a>
+
+### Triển khai phiên bản này
+
+Dùng Git, terminal và uv trong trình soạn thảo chiến lược. Hướng dẫn bao gồm Strategy API V2, Open Python, dữ liệu Schwab và lệnh Alpaca theo cổ phiếu lẻ hoặc số tiền.
+
+**[Hướng dẫn chuyển đổi chiến lược với AI](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [Không gian làm việc chiến lược ↗](docs/screenshots/strategy-workspace.png)
+
+Cần Git, Python 3.10 trở lên và Docker Compose v2 hỗ trợ `!reset`. Mỗi lần đẩy lên `main` sẽ phát hành image cho backend, Web và không gian làm việc trên Linux amd64 và arm64. Sau khi [đóng gói](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) thành công cho commit cần dùng, chạy trên máy chủ.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+Mở [QuantDinger](http://localhost:8888), đăng nhập bằng tài khoản quản trị ban đầu trong `.env`, đổi mật khẩu và mở không gian làm việc trong trình soạn thảo chiến lược. ID quản trị mặc định là `1`. Với kho riêng tư, đặt `WORKSPACE_GITHUB_CLIENT_ID` theo [hướng dẫn GitHub App](docs/deployment/STRATEGY_WORKSPACE.md). Thao tác nhập chỉ thay bản nháp của một tệp và không khởi chạy chiến lược.
+
+Trước khi nâng cấp, sao lưu cơ sở dữ liệu, `.env` và các volume. Chạy `git pull --ff-only` rồi chạy lại `python3 scripts/workspace.py deploy` sau khi image được phát hành. Dùng `python3 scripts/workspace.py` để dựng từ mã nguồn. Thử hợp nhất với dự án gốc bằng `python3 scripts/workspace.py check --check-upstream`.
+
+<details>
+<summary>Cài đặt phiên bản gốc không có không gian làm việc này</summary>
+
 **Windows và macOS** · [Trình khởi chạy](docs/deployment/DESKTOP_LAUNCHER.md) · [Khắc phục sự cố](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [Cài đặt Docker Desktop](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ Hướng dẫn cho [Windows](docs/deployment/WINDOWS_INSTALLATION.md), [Linux v�
 CloudFormation tạo hệ thống một nút. Xem [hướng dẫn AWS](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md) về đăng nhập, chi phí, sao lưu và quay lui.
 
 <p align="right"><a href="#top">↑ Về đầu trang</a></p>
+
+</details>
 
 <a id="overview"></a>
 

@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">전략 작업 공간</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">AI 전략 이전 가이드</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — 오픈 소스 AI 퀀트 리서치 플랫폼" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>AI 리서치 → Python 전략 → 백테스트 → 모의거래 → 실거래</p>
   <p><strong><a href="https://ai.quantdinger.com">온라인 체험</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">데모 보기</a> &nbsp;·&nbsp; <a href="#quick-start">빠른 설치</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## 빠른 시작
 
+<a id="strategy-workspace"></a>
+
+### 이 포크 배포하기
+
+전략 편집기에서 Git, 터미널, uv를 사용합니다. 이전 가이드는 Strategy API V2, Open Python, Schwab 시세, Alpaca 소수점 및 금액 지정 주문을 다룹니다.
+
+**[AI 전략 이전 가이드](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [전략 작업 공간 ↗](docs/screenshots/strategy-workspace.png)
+
+Git, Python 3.10 이상, `!reset`을 지원하는 Docker Compose v2가 필요합니다. `main`에 푸시하면 백엔드, Web, 작업 공간의 Linux amd64 및 arm64 이미지가 게시됩니다. 해당 커밋의 [빌드](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml)가 성공하면 서버에서 배포하세요.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+[QuantDinger](http://localhost:8888)에서 `.env`의 초기 관리자 계정으로 로그인하고 암호를 변경한 뒤 전략 편집기의 작업 공간을 여세요. 기본 관리자 ID는 `1`입니다. 비공개 저장소는 [GitHub App 설정](docs/deployment/STRATEGY_WORKSPACE.md)에 따라 `WORKSPACE_GITHUB_CLIENT_ID`를 지정하세요. 가져오기는 파일 하나의 초안만 바꾸며 전략을 시작하지 않습니다.
+
+업데이트 전에 데이터베이스, `.env`, 볼륨을 백업하고 `git pull --ff-only`를 실행하세요. 게시 후 `python3 scripts/workspace.py deploy`를 다시 실행하세요. 소스 빌드에는 `python3 scripts/workspace.py`, 업스트림 병합 사전 확인에는 `python3 scripts/workspace.py check --check-upstream`을 사용하세요.
+
+<details>
+<summary>작업 공간이 포함되지 않은 업스트림 설치 방법</summary>
+
 **Windows 및 macOS** · [데스크톱 실행기](docs/deployment/DESKTOP_LAUNCHER.md) · [설치 문제 해결](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [Docker Desktop 설치](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ docker compose ps
 CloudFormation으로 단일 노드를 구성합니다. 로그인, 비용, 백업, 롤백은 [배포 가이드](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md)를 확인하세요.
 
 <p align="right"><a href="#top">↑ 맨 위로</a></p>
+
+</details>
 
 <a id="overview"></a>
 

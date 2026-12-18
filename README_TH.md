@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <strong><a href="README_TH.md">ไทย</a></strong> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">พื้นที่ทำงานกลยุทธ์</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">คู่มือย้ายกลยุทธ์ด้วย AI</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — แพลตฟอร์มวิจัยเชิงปริมาณด้วย AI แบบโอเพนซอร์ส" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>วิจัยด้วย AI → กลยุทธ์ Python → ทดสอบย้อนหลัง → ซื้อขายจำลอง → ซื้อขายจริง</p>
   <p><strong><a href="https://ai.quantdinger.com">ลองใช้ออนไลน์</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">ดูการสาธิต</a> &nbsp;·&nbsp; <a href="#quick-start">ติดตั้งอย่างรวดเร็ว</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## เริ่มต้นอย่างรวดเร็ว
 
+<a id="strategy-workspace"></a>
+
+### ติดตั้งรุ่นนี้
+
+ใช้ Git เทอร์มินัล และ uv ในตัวแก้ไขกลยุทธ์ คู่มือครอบคลุม Strategy API V2, Open Python, ข้อมูลจาก Schwab และคำสั่งซื้อขายแบบเศษหุ้นหรือตามจำนวนเงินผ่าน Alpaca
+
+**[คู่มือย้ายกลยุทธ์ด้วย AI](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [พื้นที่ทำงานกลยุทธ์ ↗](docs/screenshots/strategy-workspace.png)
+
+ต้องใช้ Git, Python 3.10 ขึ้นไป และ Docker Compose v2 ที่รองรับ `!reset` ทุกครั้งที่พุชไปยัง `main` ระบบจะเผยแพร่อิมเมจแบ็กเอนด์ เว็บ และพื้นที่ทำงานสำหรับ Linux amd64 และ arm64 เมื่อ[สร้างอิมเมจ](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) ของคอมมิตที่ต้องการสำเร็จแล้ว ให้รันบนเซิร์ฟเวอร์
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+เปิด [QuantDinger](http://localhost:8888) เข้าสู่ระบบด้วยบัญชีผู้ดูแลเริ่มต้นจาก `.env` เปลี่ยนรหัสผ่าน แล้วเปิดพื้นที่ทำงานในตัวแก้ไขกลยุทธ์ รหัสผู้ดูแลเริ่มต้นคือ `1` สำหรับคลังส่วนตัวให้ตั้ง `WORKSPACE_GITHUB_CLIENT_ID` ตาม[คู่มือ GitHub App](docs/deployment/STRATEGY_WORKSPACE.md) การนำเข้าจะแทนที่ร่างไฟล์เดียวโดยไม่เริ่มกลยุทธ์
+
+ก่อนอัปเกรดให้สำรองฐานข้อมูล `.env` และโวลุ่ม รัน `git pull --ff-only` แล้วรัน `python3 scripts/workspace.py deploy` อีกครั้งหลังเผยแพร่อิมเมจ หากต้องการสร้างจากซอร์สให้ใช้ `python3 scripts/workspace.py` ทดลองรวมโค้ดจากต้นทางด้วย `python3 scripts/workspace.py check --check-upstream`
+
+<details>
+<summary>การติดตั้งรุ่นต้นทางที่ไม่มีพื้นที่ทำงานนี้</summary>
+
 **Windows และ macOS** · [ตัวเปิดแอปบนเดสก์ท็อป](docs/deployment/DESKTOP_LAUNCHER.md) · [แก้ปัญหาการติดตั้ง](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [ติดตั้ง Docker Desktop](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ docker compose ps
 CloudFormation จัดเตรียมระบบโหนดเดียว ดู[คู่มือการติดตั้ง](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md)สำหรับการเข้าสู่ระบบ ค่าใช้จ่าย การสำรอง และการย้อนกลับ
 
 <p align="right"><a href="#top">↑ กลับไปด้านบน</a></p>
+
+</details>
 
 <a id="overview"></a>
 

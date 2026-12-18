@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">策略工作区</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration_CN.md">AI 策略迁移指南</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — 开源 AI 量化投研平台" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>AI 投研 → Python 策略 → 回测验证 → 模拟交易 → 实盘运行</p>
   <p><strong><a href="https://ai.quantdinger.com">在线体验</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">观看演示</a> &nbsp;·&nbsp; <a href="#quick-start">快速安装</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -113,6 +115,29 @@
 <a id="quick-start"></a>
 
 ## 快速开始
+
+<a id="strategy-workspace"></a>
+
+### 部署本仓库的工作区版
+
+在策略编辑器中管理 Git 仓库、打开终端、用 uv 管理依赖。迁移指南提供可直接交给 AI 的任务模板，覆盖 Strategy API V2、Open Python、Schwab 行情和 Alpaca 碎股及按金额下单。
+
+**[AI 策略迁移指南](docs/llm-guides/strategy-migration_CN.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES_CN.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA_CN.md) · [策略工作区 ↗](docs/screenshots/strategy-workspace.png)
+
+需要 Git、Python 3.10+ 和支持 `!reset` 的 Docker Compose v2。每次推送到 `main` 都会为后端、定制 Web 和工作区发布 Linux amd64 与 arm64 镜像。确认当前提交的[镜像打包](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml)成功后，在部署机执行以下命令。Actions 不会自动重启服务器。
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+打开 [QuantDinger](http://localhost:8888)，用根目录 `.env` 中的初始管理员凭据登录并修改密码。在策略代码编辑器的工具栏打开「项目工作区」。默认工作区管理员 ID 为 `1`。拉取私库需配置 `WORKSPACE_GITHUB_CLIENT_ID`，详见 [GitHub App 授权与工作区指南](docs/deployment/STRATEGY_WORKSPACE_CN.md)。导入只替换单文件草稿，不会启动策略。
+
+升级前备份数据库、`.env` 和数据卷，运行 `git pull --ff-only`，等对应镜像发布成功后再执行 `python3 scripts/workspace.py deploy`。如需本地源码构建，执行 `python3 scripts/workspace.py`。同步上游前可用 `python3 scripts/workspace.py check --check-upstream` 试合并。
+
+<details>
+<summary>上游原版安装方式（不含本仓库的项目工作区）</summary>
 
 **Windows 和 macOS** · [本地启动器](docs/deployment/DESKTOP_LAUNCHER_CN.md) · [安装排查](docs/deployment/INSTALL_TROUBLESHOOTING_CN.md)
 
@@ -220,6 +245,8 @@ docker compose ps
 Marketplace 使用 CloudFormation 配置单节点服务栈。首次登录、备份、回滚和费用请见[部署与升级指南](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT_CN.md)。
 
 <p align="right"><a href="#top">↑ 返回顶部</a></p>
+
+</details>
 
 <a id="overview"></a>
 

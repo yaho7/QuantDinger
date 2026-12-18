@@ -1,4 +1,4 @@
-<!-- README source: sha256:29d7d4df8986985cd747e0d31ce16206a9ef9c65824a640db15be9e3add91b11 -->
+<!-- README source: sha256:7fa93fa3bc6261d87372835e446d8069459d8f2272232ca6e99977c1ed33eb01 -->
 
 <div align="center">
   <a id="top"></a>
@@ -15,6 +15,7 @@
   <a href="README_TH.md">ไทย</a> ·
   <a href="README_VI.md">Tiếng Việt</a>
   </p>
+  <p><strong>yaho7/QuantDinger &nbsp;·&nbsp; <a href="#strategy-workspace">Espace de travail des stratégies</a> &nbsp;·&nbsp; <a href="docs/llm-guides/strategy-migration.md">Migrer une stratégie avec une IA</a></strong></p>
   <a href="https://github.com/OpenByteInc/QuantDinger">
     <img src="docs/screenshots/platform.svg" alt="QuantDinger — Plateforme open source de recherche quantitative avec IA" width="100%">
   </a>
@@ -22,6 +23,7 @@
   <p>Recherche IA → Stratégie Python → Backtest → Simulation → Trading réel</p>
   <p><strong><a href="https://ai.quantdinger.com">Essayer en ligne</a> &nbsp;·&nbsp; <a href="https://youtu.be/fI_88sF-MNc">Voir la démo</a> &nbsp;·&nbsp; <a href="#quick-start">Installation rapide</a></strong></p>
   <p>
+    <a href="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml"><img src="https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml/badge.svg?branch=main" alt="Package QuantDinger for deployment"></a>
     <a href="https://github.com/OpenByteInc/QuantDinger/releases/latest"><img src="docs/badges/latest-release.svg" alt="Latest release"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="Apache 2.0"></a>
     <a href="https://sonarcloud.io/summary/new_code?id=OpenByteInc_QuantDinger"><img src="https://sonarcloud.io/api/project_badges/measure?project=OpenByteInc_QuantDinger&metric=alert_status" alt="SonarQube Cloud Quality Gate"></a>
@@ -114,6 +116,29 @@
 
 ## Démarrage rapide
 
+<a id="strategy-workspace"></a>
+
+### Déployer ce fork
+
+L’éditeur intègre Git, un terminal et uv. Le guide couvre Strategy API V2, Open Python, les cours Schwab et les ordres Alpaca en fractions d’action ou en montant.
+
+**[Migrer une stratégie avec une IA](docs/llm-guides/strategy-migration.md)** · [Open Python](docs/trading/OPEN_PYTHON_STRATEGIES.md) · [Schwab](docs/trading/SCHWAB_MARKET_DATA.md) · [Espace de travail des stratégies ↗](docs/screenshots/strategy-workspace.png)
+
+Prévoyez Git, Python 3.10 ou supérieur et Docker Compose v2 avec `!reset`. Chaque envoi sur `main` publie les images Linux amd64 et arm64 du serveur, du Web et de l’espace de travail. Une fois la [compilation](https://github.com/yaho7/QuantDinger/actions/workflows/workspace-publish.yml) du commit réussie, lancez le déploiement sur le serveur.
+
+```bash
+git clone https://github.com/yaho7/QuantDinger.git
+cd QuantDinger
+python3 scripts/workspace.py deploy
+```
+
+Ouvrez [QuantDinger](http://localhost:8888), connectez-vous avec les identifiants administrateur initiaux de `.env`, changez le mot de passe et ouvrez l’espace de travail dans l’éditeur. L’identifiant par défaut est `1`. Pour les dépôts privés, configurez `WORKSPACE_GITHUB_CLIENT_ID` selon le [guide GitHub App](docs/deployment/STRATEGY_WORKSPACE.md). L’import remplace le brouillon d’un seul fichier sans démarrer la stratégie.
+
+Sauvegardez la base, `.env` et les volumes avant `git pull --ff-only`. Après publication, relancez `python3 scripts/workspace.py deploy`. Utilisez `python3 scripts/workspace.py` pour compiler les sources et `python3 scripts/workspace.py check --check-upstream` pour simuler une fusion amont.
+
+<details>
+<summary>Installation de la version amont sans cet espace de travail</summary>
+
 **Windows et macOS** · [Lanceur de bureau](docs/deployment/DESKTOP_LAUNCHER.md) · [Dépannage](docs/deployment/INSTALL_TROUBLESHOOTING.md)
 
 1. [Installer Docker Desktop](https://www.docker.com/products/docker-desktop/) · [Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
@@ -189,6 +214,8 @@ Voir [Windows](docs/deployment/WINDOWS_INSTALLATION.md), [Linux et macOS](docs/d
 CloudFormation installe la pile sur un nœud. Le [guide AWS](docs/deployment/AWS_MARKETPLACE_DEPLOYMENT.md) couvre la première connexion, les coûts, la sauvegarde et le retour arrière.
 
 <p align="right"><a href="#top">↑ Retour en haut</a></p>
+
+</details>
 
 <a id="overview"></a>
 
