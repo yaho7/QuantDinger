@@ -1,10 +1,18 @@
 diff --git a/deploy/nginx-docker.conf.template b/deploy/nginx-docker.conf.template
-index 13235c3..e09cb05 100644
+index 13235c3..3773334 100644
 --- a/deploy/nginx-docker.conf.template
 +++ b/deploy/nginx-docker.conf.template
-@@ -58,4 +58,16 @@ server {
+@@ -58,4 +58,24 @@ server {
      }
 
++    location = /schwab-callback.html {
++        access_log off;
++        add_header Cache-Control "no-store" always;
++        add_header Referrer-Policy "no-referrer" always;
++        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'" always;
++        try_files $uri =404;
++    }
++
 +    location ^~ /api/workspaces/v1/ {
 +        set $workspace_upstream http://workspace:8091;
 +        proxy_pass $workspace_upstream;
@@ -65,6 +73,87 @@ index 67ab96a..d836724 100644
 +
    '@xtuc/ieee754@1.2.0': {}
 
+diff --git a/src/views/broker-accounts/index.vue b/src/views/broker-accounts/index.vue
+index bde643d..336a09c 100644
+--- a/src/views/broker-accounts/index.vue
++++ b/src/views/broker-accounts/index.vue
+@@ -25,4 +25,5 @@
+           <a-menu slot="overlay" @click="handleAddAccountMenu">
+             <a-menu-item v-if="cryptoProviders.length" key="crypto"><a-icon type="api" /> {{ $t('brokerAccounts.cryptoAccounts') }}</a-menu-item>
++            <a-menu-item v-if="schwabAdmin" key="schwab"><a-icon type="bank" /> Charles Schwab</a-menu-item>
+             <a-menu-item v-for="brokerItem in availableBrokers" :key="brokerItem.id">
+               <provider-logo class="ba-menu-provider-logo" :provider="brokerItem.id" :size="15" />
+@@ -44,6 +45,13 @@
+           <div class="ba-rail-label">
+             <span>{{ $t('brokerAccounts.tradingAccounts') }}</span>
+-            <strong>{{ availableBrokers.length }}</strong>
++            <strong>{{ availableBrokers.length + Number(schwabAdmin) }}</strong>
+           </div>
++          <button v-if="schwabAdmin" type="button" class="ba-provider-row" :class="{ active: activeProvider === 'schwab' }" @click="selectProvider('schwab')">
++            <span class="ba-provider-icon ba-provider-icon--broker" style="--brand-color: #0076b6"><a-icon type="bank" /></span>
++            <span class="ba-provider-copy">
++              <strong>Charles Schwab</strong>
++              <small><i :class="{ connected: schwabConnected }" />{{ $t(schwabConnected ? 'brokerAccounts.connected' : 'brokerAccounts.notConnected') }}</small>
++            </span>
++          </button>
+           <button
+             v-for="b in availableBrokers"
+@@ -95,5 +103,5 @@
+       </aside>
+
+-      <main class="ba-detail" :class="{ 'ba-detail--crypto': !selectedBroker }">
++      <main class="ba-detail" :class="{ 'ba-detail--crypto': !selectedBroker && activeProvider !== 'schwab' }">
+         <a-alert
+           v-if="selectedBroker && !desktopBrokersAllowedLoading && isBrokerBlocked(selectedBroker.id)"
+@@ -121,4 +129,9 @@
+           @place-order="payload => handlePlaceOrder(selectedBroker.id, payload)"
+         />
++        <schwab-panel
++          v-else-if="schwabAdmin && activeProvider === 'schwab'"
++          ref="schwab"
++          @connected="schwabConnected = $event"
++        />
+         <crypto-exchange-accounts-card
+           v-else
+@@ -165,8 +178,9 @@ const CRYPTO_PROVIDERS = [
+ export default {
+   name: 'BrokerAccounts',
+-  components: { BrokerPanel, CryptoExchangeAccountsCard, ExchangeSignupModal, ProviderLogo, AdvertisementSlot },
++  components: { SchwabPanel: () => import('@/workspace/SchwabPanel.vue'), BrokerPanel, CryptoExchangeAccountsCard, ExchangeSignupModal, ProviderLogo, AdvertisementSlot },
+   mixins: [baseMixin],
+   data () {
+     return {
++      schwabConnected: false,
+       activeBroker: 'alpaca',
+       activeProvider: 'alpaca',
+@@ -186,4 +200,7 @@ export default {
+   },
+   computed: {
++    schwabAdmin () {
++      return this.$store.getters.roles.some(role => role.id === 'admin')
++    },
+     isDarkTheme () {
+       const theme = this.navTheme || (this.$store && this.$store.getters && this.$store.getters.theme)
+@@ -231,4 +248,8 @@ export default {
+     selectRequestedAccount () {
+       const { provider, credential } = this.$route.query
++      if (provider === 'schwab' && this.schwabAdmin) {
++        this.selectProvider(provider)
++        return true
++      }
+       const id = Number(credential)
+       if (!provider || !Number.isSafeInteger(id) || id <= 0) return false
+@@ -333,4 +354,10 @@ export default {
+     },
+     async refreshAll () {
++      if (this.$refs.schwab) this.$refs.schwab.refresh()
++      else if (this.schwabAdmin) {
++        import('@/workspace/schwab').then(({ api, connected }) => api(this, 'status').then(data => {
++          if (!this.$refs.schwab) this.schwabConnected = connected(data.oauth)
++        })).catch(() => {})
++      }
+       this.refreshing = true
+       try {
 diff --git a/src/views/strategy-ide/index.vue b/src/views/strategy-ide/index.vue
 index 2ee926e..6a6cb69 100644
 --- a/src/views/strategy-ide/index.vue

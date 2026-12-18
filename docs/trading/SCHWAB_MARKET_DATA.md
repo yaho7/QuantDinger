@@ -2,6 +2,14 @@
 
 QuantDinger includes a built-in **Charles Schwab Market Data v1** provider (`provider = "schwab"`) integrated into `MarketDataService` and `DataSourceFactory`. Market data routing is completely independent of execution broker selection, so you can combine **Charles Schwab market data** with **Alpaca** (or IBKR, Tiger, Webull, Forthright) order execution without coupling them.
 
+## Connect and renew from the broker panel
+
+On the workspace Web build, an administrator opens **Connections → Add account → Charles Schwab**. Enable the required products and register the exact HTTPS callback in the developer app. Copy the suggested URL ending in `/schwab-callback.html` for same-origin HTTPS. Leave the panel open while approving on Schwab. Use the fallback link if popups are blocked. On local HTTP keep a registered loopback URL such as `https://127.0.0.1` and promptly paste the entire redirect into the originating panel. The state must match the current request. Retry after denial or timeout. Exclude callback query strings from reverse proxy logs.
+
+Market Data quotes and the number of readable Trader accounts are checked separately. Market data can work independently. This shared authorization does not create trading credentials, change the active feed or start strategies. Select the US stock feed below. Use **Renew authorization** to approve on Schwab again, or refresh to recheck permissions.
+
+Each active administrator can disable reminders or enter up to twelve lead times of 1–167 whole hours (defaults 24 and 2). These use profile notification channels. Apply migrations and run Celery Beat and a maintenance consumer. Checks run every five minutes and deduplicate by deadline, administrator, threshold and channel. Set an HTTPS `FRONTEND_URL` to include a sign-in protected panel link. Use shared encrypted storage and verify configuration across workers.
+
 ---
 
 ## 1. Supported Official API Capabilities

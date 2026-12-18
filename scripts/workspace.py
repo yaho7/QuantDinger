@@ -28,6 +28,7 @@ def prepare(dest, source, revision):
     run("git", "-c", "core.autocrlf=false", "checkout", "-q", "--detach", revision, cwd=dest)
     run("git", "apply", "--check", EXT / "vue.patch", cwd=dest)
     run("git", "apply", EXT / "vue.patch", cwd=dest)
+    shutil.copytree(EXT / "public", dest / "public", dirs_exist_ok=True)
     shutil.copytree(EXT / "web", dest / "src/workspace")
     print(f"Vue {revision} + workspace patch OK", flush=True)
 

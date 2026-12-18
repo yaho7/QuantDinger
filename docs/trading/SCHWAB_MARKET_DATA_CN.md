@@ -2,6 +2,14 @@
 
 QuantDinger 已内置 **Charles Schwab Market Data v1** 行情供应商（`provider = "schwab"`），直接接入现有 `MarketDataService` 与 `DataSourceFactory`。行情路由与交易券商完全解耦，可自由组合 **Schwab 行情 + Alpaca（或 IBKR/Tiger/Webull/Forthright）交易执行**。
 
+## 从券商面板绑定与续授权
+
+使用工作区版 Web。管理员在 **连接 → 添加账户 → Charles Schwab** 中配置应用。在 Schwab 开发者平台启用所需产品并登记完全相同的 HTTPS 回调地址。同源 HTTPS 站点可复制面板建议的 `/schwab-callback.html` 完整地址。保持面板打开，在 Schwab 确认后浏览器自动返回。弹窗受阻时点击授权链接。本机 HTTP 可保留已登记的 `https://127.0.0.1`，授权后立即将地址栏完整网址粘贴到原面板。只接受本次授权的 state，超时或拒绝后重新发起。外层代理应关闭回调查询串日志。
+
+面板分别验证 Market Data 报价和 Trader API 可读取的账户数。只启用行情的应用可以独立使用行情。绑定属于全站，面板不会创建交易凭据、切换美股行情源或启动策略。选择行情源见下文。授权接近到期时点击「一键续授权」，在官方页面确认后重新验证。缺少权限或网络异常可点击刷新。
+
+在面板内设置个人到期提醒，默认提前 24 和 2 小时，可关闭或填写 1 至 167 的整数（最多 12 项）。使用个人通知设置的默认渠道。需要数据库迁移、Celery Beat 和 maintenance 消费者，每五分钟检查。只通知当前有效管理员，按到期时间、管理员、阈值和渠道去重。配置 HTTPS 的 `FRONTEND_URL` 可在通知中附带登录后打开面板的链接。多进程部署使用共享加密存储，确认各进程已加载配置。
+
 ---
 
 ## 1. 已适配的 Schwab 官方能力
