@@ -20,7 +20,7 @@ DURATION = Histogram(
 )
 _PROVIDERS = frozenset({
     "binance", "okx", "bitget", "bybit", "gate", "htx", "alpaca", "finnhub", "nasdaq", "yahoo",
-    "usstock", "hkstock", "cnstock", "crypto", "forex", "futures", "moex", "yfinance",
+    "schwab", "usstock", "hkstock", "cnstock", "crypto", "forex", "futures", "moex", "yfinance",
 })
 
 

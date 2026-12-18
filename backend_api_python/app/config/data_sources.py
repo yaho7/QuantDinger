@@ -373,3 +373,90 @@ class MetaAkshareConfig(type):
 class AkshareConfig(metaclass=MetaAkshareConfig):
     """AkShare data source configuration."""
     pass
+
+
+class MetaSchwabMarketDataConfig(type):
+    @property
+    def APP_KEY(cls):
+        return _config_str('schwab', 'app_key', 'SCHWAB_APP_KEY')
+
+    @property
+    def APP_SECRET(cls):
+        return _config_str('schwab', 'app_secret', 'SCHWAB_APP_SECRET')
+
+    @property
+    def CALLBACK_URL(cls):
+        return _config_str('schwab', 'callback_url', 'SCHWAB_CALLBACK_URL', 'https://127.0.0.1')
+
+    @property
+    def OAUTH_BASE_URL(cls):
+        return _config_str('schwab', 'oauth_base_url', 'SCHWAB_OAUTH_BASE_URL', 'https://api.schwabapi.com/v1/oauth').rstrip('/')
+
+    @property
+    def MARKET_DATA_BASE_URL(cls):
+        return _config_str(
+            'schwab',
+            'market_data_base_url',
+            'SCHWAB_MARKET_DATA_BASE_URL',
+            'https://api.schwabapi.com/marketdata/v1',
+        ).rstrip('/')
+
+    @property
+    def TRADER_BASE_URL(cls):
+        return _config_str(
+            'schwab',
+            'trader_base_url',
+            'SCHWAB_TRADER_BASE_URL',
+            'https://api.schwabapi.com/trader/v1',
+        ).rstrip('/')
+
+    @property
+    def TOKEN_PATH(cls):
+        return _config_str('schwab', 'token_path', 'SCHWAB_TOKEN_PATH')
+
+    @property
+    def TOKEN_STORAGE(cls):
+        return _config_str('schwab', 'token_storage', 'SCHWAB_TOKEN_STORAGE', 'auto')
+
+    @property
+    def REFRESH_TOKEN(cls):
+        return _config_str('schwab', 'refresh_token', 'SCHWAB_REFRESH_TOKEN')
+
+    @property
+    def ACCESS_TOKEN(cls):
+        return _config_str('schwab', 'access_token', 'SCHWAB_ACCESS_TOKEN')
+
+    @property
+    def TIMEOUT(cls):
+        return _config_int('schwab', 'timeout', 'SCHWAB_TIMEOUT', 12)
+
+    @property
+    def RATE_LIMIT_PER_MIN(cls):
+        return max(1, _config_int('schwab', 'rate_limit_per_min', 'SCHWAB_RATE_LIMIT_PER_MIN', 120))
+
+    @property
+    def STREAMER_ENABLED(cls):
+        value = os.getenv('SCHWAB_STREAMER_ENABLED')
+        if value is None:
+            value = _addon('schwab', 'streamer_enabled')
+        return str(value or 'false').strip().lower() in ('1', 'true', 'yes', 'on')
+
+    @property
+    def STREAM_MAX_AGE_SECONDS(cls):
+        return max(1.0, _config_float('schwab', 'stream_max_age_seconds', 'SCHWAB_STREAM_MAX_AGE_SECONDS', 15.0))
+
+    @property
+    def PREFER_EXTENDED_LAST(cls):
+        value = os.getenv('SCHWAB_PREFER_EXTENDED_LAST')
+        if value is None:
+            value = _addon('schwab', 'prefer_extended_last')
+        return str(value or 'false').strip().lower() in ('1', 'true', 'yes', 'on')
+
+    @property
+    def CONFIGURED(cls):
+        return bool(cls.APP_KEY and cls.APP_SECRET)
+
+
+class SchwabMarketDataConfig(metaclass=MetaSchwabMarketDataConfig):
+    """Charles Schwab official Market Data API configuration."""
+    pass

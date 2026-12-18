@@ -3139,6 +3139,169 @@ paths:
       - Market
       operationId: getApiMarketPrice
       x-visibility: public
+  /api/market/schwab/status:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HumanSuccessEnvelope'
+        '403':
+          description: Administrator access required
+      summary: Return non-secret Schwab OAuth token health, route state, and streamer
+        status.
+      tags:
+      - Market
+      operationId: getApiMarketSchwabStatus
+      x-visibility: private
+      security:
+      - HumanJWT: []
+  /api/market/schwab/authorize-url:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HumanSuccessEnvelope'
+        '403':
+          description: Administrator access required
+      summary: Get Api Market Schwab Authorize Url
+      tags:
+      - Market
+      operationId: getApiMarketSchwabAuthorizeUrl
+      description: Generate the official Charles Schwab OAuth2 authorization URL for
+        operator login.
+      x-visibility: private
+      security:
+      - HumanJWT: []
+  /api/market/schwab/exchange-code:
+    post:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HumanSuccessEnvelope'
+        '403':
+          description: Administrator access required
+      summary: Post Api Market Schwab Exchange Code
+      tags:
+      - Market
+      operationId: postApiMarketSchwabExchangeCode
+      description: Exchange an OAuth2 authorization code or callback URL for encrypted
+        Schwab tokens.
+      x-visibility: private
+      security:
+      - HumanJWT: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  writeOnly: true
+                callback_url:
+                  type: string
+                  writeOnly: true
+                redirect_url:
+                  type: string
+                  writeOnly: true
+                redirect_uri:
+                  type: string
+              anyOf:
+              - required:
+                - code
+              - required:
+                - callback_url
+              - required:
+                - redirect_url
+  /api/market/schwab/refresh:
+    post:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HumanSuccessEnvelope'
+        '403':
+          description: Administrator access required
+      summary: Force-refresh the Schwab access token using the persisted refresh token.
+      tags:
+      - Market
+      operationId: postApiMarketSchwabRefresh
+      x-visibility: private
+      security:
+      - HumanJWT: []
+  /api/market/schwab/quote/{symbol}:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HumanSuccessEnvelope'
+        '403':
+          description: Administrator access required
+      summary: Diagnostic quote check directly against the Schwab Market Data adapter.
+      tags:
+      - Market
+      operationId: getApiMarketSchwabQuoteSymbol
+      parameters:
+      - name: symbol
+        in: path
+        required: true
+        schema:
+          type: string
+      x-visibility: private
+      security:
+      - HumanJWT: []
+    parameters:
+    - in: path
+      name: symbol
+      required: true
+      schema:
+        type: string
+  /api/market/schwab/orderbook/{symbol}:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HumanSuccessEnvelope'
+        '403':
+          description: Administrator access required
+      summary: Diagnostic Level 1 / Level 2 order book snapshot from Schwab Market
+        Data.
+      tags:
+      - Market
+      operationId: getApiMarketSchwabOrderbookSymbol
+      parameters:
+      - name: symbol
+        in: path
+        required: true
+        schema:
+          type: string
+      x-visibility: private
+      security:
+      - HumanJWT: []
+    parameters:
+    - in: path
+      name: symbol
+      required: true
+      schema:
+        type: string
   /api/universes:
     get:
       responses:

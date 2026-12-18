@@ -29,6 +29,80 @@ SCHEMA = {
                 'description': 'Default crypto market-data exchange: binance, bitget, bybit, okx, gate, or htx'
             },
             {
+                'key': 'US_STOCK_DATA_PROVIDER',
+                'label': 'US Stock Market Data Provider',
+                'type': 'select',
+                'options': [
+                    {'value': 'native', 'label': 'Built-in Default (Yahoo / Finnhub / Nasdaq)'},
+                    {'value': 'schwab', 'label': 'Charles Schwab Market Data API'},
+                ],
+                'default': 'native',
+                'description': 'Select the market data provider for USStock quotes and K-lines independently of trading brokers (e.g. Charles Schwab data + Alpaca execution).'
+            },
+            {
+                'key': 'SCHWAB_APP_KEY',
+                'label': 'Charles Schwab App Key',
+                'type': 'password',
+                'required': False,
+                'link': 'https://developer.schwab.com/',
+                'link_text': 'settings.link.getApiKey',
+                'description': 'Charles Schwab Developer App Key (Client ID) for Market Data API OAuth 2.0.'
+            },
+            {
+                'key': 'SCHWAB_APP_SECRET',
+                'label': 'Charles Schwab App Secret',
+                'type': 'password',
+                'required': False,
+                'link': 'https://developer.schwab.com/',
+                'link_text': 'settings.link.getApiKey',
+                'description': 'Charles Schwab Developer App Secret for Market Data API OAuth 2.0.'
+            },
+            {
+                'key': 'SCHWAB_CALLBACK_URL',
+                'label': 'Charles Schwab Callback URL',
+                'type': 'text',
+                'default': 'https://127.0.0.1',
+                'required': False,
+                'description': 'OAuth 2.0 redirect URI registered in your Charles Schwab Developer app.'
+            },
+            {
+                'key': 'SCHWAB_STREAMER_ENABLED',
+                'label': 'Enable Schwab WebSocket Streamer',
+                'type': 'boolean',
+                'default': 'False',
+                'description': 'Enable Schwab real-time WebSocket Streamer for Level 1 quotes and NASDAQ/NYSE Level 2 books.'
+            },
+            {
+                'key': 'SCHWAB_RATE_LIMIT_PER_MIN',
+                'label': 'Schwab Rate Limit (req/min)',
+                'type': 'number',
+                'default': '120',
+                'description': 'Maximum Charles Schwab Market Data REST requests per minute.'
+            },
+            {
+                'key': 'SCHWAB_TOKEN_STORAGE',
+                'label': 'Schwab Token Storage',
+                'type': 'select',
+                'options': ['auto', 'db', 'file', 'memory'],
+                'default': 'auto',
+                'description': 'Where encrypted Schwab OAuth tokens are persisted (auto uses file when SCHWAB_TOKEN_PATH is set, otherwise PostgreSQL).'
+            },
+            {
+                'key': 'SCHWAB_TOKEN_PATH',
+                'label': 'Schwab Token File Path',
+                'type': 'text',
+                'default': '',
+                'required': False,
+                'description': 'Optional token file path (supports encrypted .enc or schwab-py JSON format).'
+            },
+            {
+                'key': 'SCHWAB_PREFER_EXTENDED_LAST',
+                'label': 'Schwab Prefer Extended-Hours Last Price',
+                'type': 'boolean',
+                'default': 'False',
+                'description': 'When enabled, return extended-hours trade price as primary last outside regular NYSE hours instead of regular close.'
+            },
+            {
                 'key': 'FINNHUB_API_KEY',
                 'label': 'Finnhub API Key',
                 'type': 'password',

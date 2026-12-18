@@ -3571,3 +3571,11 @@ CREATE TABLE IF NOT EXISTS qd_manual_order_requests (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (user_id, route, request_id)
 );
+
+CREATE TABLE IF NOT EXISTS qd_market_provider_tokens (
+    provider VARCHAR(64) PRIMARY KEY,
+    encrypted_blob TEXT NOT NULL,
+    access_expires_at TIMESTAMPTZ,
+    refresh_expires_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

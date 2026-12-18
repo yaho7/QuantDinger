@@ -67,6 +67,7 @@ class MarketDataService:
     """Register deployment-wide feeds once at startup. Never use request-supplied factories."""
 
     def __init__(self):
+        self._lock = Lock()
         self._providers = {}
         self.namespace = ""
 
@@ -75,46 +76,95 @@ class MarketDataService:
             raise ValueError("Invalid provider name")
         if not callable(factory) or route != FeedRoute.of(route.market, route.venue, route.product):
             raise ValueError("Invalid market provider binding")
-        if route in self._providers:
-            raise ValueError("Duplicate market provider binding")
-        self._providers[route] = ProviderBinding(name, factory)
-        routes = sorted((r.market, r.venue, r.product, b.name) for r, b in self._providers.items())
-        self.namespace = scope_key(routes)[:20]
+        with self._lock:
+            if route in self._providers:
+                raise ValueError("Duplicate market provider binding")
+            self._providers[route] = ProviderBinding(name, factory)
+            routes = sorted((r.market, r.venue, r.product, b.name) for r, b in self._providers.items())
+            self.namespace = scope_key(routes)[:20]
+
+    def reload_from_env(self, raw: str | None = None, *, us_stock_provider: str | None = None) -> None:
+        """Rebuild route bindings in place after Admin Settings updates."""
+        env_raw = os.getenv("QD_MARKET_DATA_ROUTES", "") if raw is None else raw
+        rebuilt = self.configured(env_raw, us_stock_provider=us_stock_provider)
+        with self._lock:
+            old = self._providers
+            self._providers = dict(rebuilt._providers)
+            self.namespace = rebuilt.namespace
+        for binding in old.values():
+            if binding.name == "schwab" and hasattr(binding.factory, "close"):
+                binding.factory.close()
 
     @classmethod
-    def configured(cls, raw):
-        """Load only explicitly selected, installed Python entry points. Configuration contains no secrets."""
+    def configured(cls, raw, *, us_stock_provider: str | None = None):
+        """Load built-in or explicitly selected installed Python entry points. Configuration contains no secrets."""
         service = cls()
-        if not raw.strip():
+        selected_us = (os.getenv("US_STOCK_DATA_PROVIDER", "") if us_stock_provider is None
+                       else us_stock_provider).strip().lower()
+        if not raw.strip() and selected_us in {"", "native"}:
             return service
         from app.data_sources import DataSourceFactory
 
-        routes = json.loads(raw)
-        if not isinstance(routes, list):
-            raise ValueError("QD_MARKET_DATA_ROUTES must be an array")
         plugins = list(entry_points(group="quantdinger.market_data"))
-        for spec in routes:
-            if not isinstance(spec, dict) or set(spec) - {"market", "venue", "product", "provider"}:
-                raise ValueError("Invalid market data route")
-            name = spec.get("provider")
-            market = spec.get("market")
-            matches = [plugin for plugin in plugins if plugin.name == name]
-            if len(matches) != 1 or market not in (*DataSourceFactory.CANONICAL_MARKETS, "Overview"):
-                raise ValueError("A route requires a market and exactly one installed provider")
-            if any(not isinstance(spec.get(key, ""), str) for key in ("venue", "product")):
-                raise ValueError("Market route venue and product must be strings")
-            if market == "Overview" and (spec.get("venue") or spec.get("product")):
-                raise ValueError("Overview routes have no venue or product")
-            route = FeedRoute.of(market, spec.get("venue"), spec.get("product"))
-            if market == "Crypto" and (not route.venue or not spec.get("product", "").strip()
-                                       or route.product not in {"spot", "swap"}):
-                raise ValueError("Crypto routes require a venue and product")
-            service.register(route, name, _plugin_factory(matches[0], route))
+        if raw.strip():
+            routes = json.loads(raw)
+            if not isinstance(routes, list):
+                raise ValueError("QD_MARKET_DATA_ROUTES must be an array")
+            for spec in routes:
+                if not isinstance(spec, dict) or set(spec) - {"market", "venue", "product", "provider"}:
+                    raise ValueError("Invalid market data route")
+                name = spec.get("provider")
+                market = spec.get("market")
+                matches = [plugin for plugin in plugins if plugin.name == name]
+                builtin = _BUILTIN_PROVIDERS.get(str(name or ""))
+                if builtin and (market != "USStock" or matches):
+                    raise ValueError("The built-in Schwab feed requires an unambiguous USStock route")
+                if market not in (*DataSourceFactory.CANONICAL_MARKETS, "Overview"):
+                    raise ValueError("A route requires a market and exactly one installed provider")
+                if len(matches) > 1 or (len(matches) == 0 and builtin is None):
+                    raise ValueError("A route requires a market and exactly one installed provider")
+                if any(not isinstance(spec.get(key, ""), str) for key in ("venue", "product")):
+                    raise ValueError("Market route venue and product must be strings")
+                if market == "Overview" and (spec.get("venue") or spec.get("product")):
+                    raise ValueError("Overview routes have no venue or product")
+                route = FeedRoute.of(market, spec.get("venue"), spec.get("product"))
+                if market == "Crypto" and (not route.venue or not spec.get("product", "").strip()
+                                           or route.product not in {"spot", "swap"}):
+                    raise ValueError("Crypto routes require a venue and product")
+                factory = (
+                    _plugin_factory(matches[0], route)
+                    if len(matches) == 1
+                    else _callable_factory(builtin, route)
+                )
+                service.register(route, name, factory)
+
+        if selected_us and selected_us != "native":
+            us_route = FeedRoute.of("USStock")
+            if us_route not in service._providers:
+                builtin = _BUILTIN_PROVIDERS.get(selected_us)
+                matches = [plugin for plugin in plugins if plugin.name == selected_us]
+                if len(matches) > 1 or (builtin and matches):
+                    raise ValueError("Ambiguous US stock provider")
+                if len(matches) == 1:
+                    service.register(us_route, selected_us, _plugin_factory(matches[0], us_route))
+                elif builtin is not None:
+                    service.register(us_route, selected_us, _callable_factory(builtin, us_route))
+                else:
+                    raise ValueError(f"Unknown US_STOCK_DATA_PROVIDER: {selected_us}")
         return service
+
+    def _binding(self, route):
+        providers = self._providers
+        binding = providers.get(route)
+        if not binding and route.market == "USStock" and route.product in {"", "spot", "usstock"}:
+            default = providers.get(FeedRoute.of("USStock"))
+            if default and default.name == "schwab":
+                return default
+        return binding
 
     def resolve(self, market, venue, product, native):
         route = FeedRoute.of(market, venue, product)
-        binding = self._providers.get(route)
+        binding = self._binding(route)
         return binding.factory() if binding else native(route)
 
     def prefix(self, market, venue="", product=""):
@@ -124,7 +174,7 @@ class MarketDataService:
 
         if market != "Overview":
             market = DataSourceFactory.normalize_market(market)
-        binding = self._providers.get(FeedRoute.of(market, venue, product))
+        binding = self._binding(FeedRoute.of(market, venue, product))
         return f"feed:{binding.name}:" if binding else ""
 
     @staticmethod
@@ -261,7 +311,7 @@ def _fast_reader():
     )
 
 
-def _plugin_factory(plugin, route):
+def _callable_factory(builder, route):
     lock = Lock()
     adapter = None
 
@@ -269,13 +319,34 @@ def _plugin_factory(plugin, route):
         nonlocal adapter
         with lock:
             if adapter is None:
-                candidate = plugin.load()(route)
+                candidate = builder(route)
                 methods = ("get_market_overview",) if route.market == "Overview" else ("get_kline", "get_ticker")
                 if not all(callable(getattr(candidate, method, None)) for method in methods):
                     raise TypeError("Market data provider must implement " + ", ".join(methods))
                 adapter = candidate
         return adapter
+    def close():
+        with lock:
+            if adapter is not None and callable(getattr(adapter, "close", None)):
+                adapter.close()
+
+    build.close = close
     return build
+
+
+def _build_schwab_provider(route):
+    from app.data_sources.schwab import build_schwab_market_provider
+
+    return build_schwab_market_provider(route)
+
+
+_BUILTIN_PROVIDERS = {
+    "schwab": _build_schwab_provider,
+}
+
+
+def _plugin_factory(plugin, route):
+    return _callable_factory(lambda r: plugin.load()(r), route)
 
 
 market_data = MarketDataService.configured(os.getenv("QD_MARKET_DATA_ROUTES", ""))

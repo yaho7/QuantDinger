@@ -69,6 +69,7 @@ def register_human_blueprints(api: Api) -> None:
     from app.routes import backtest_review_routes  # noqa: F401
     from app.routes.strategy_evolution import strategy_evolution_blp
     from app.routes.market import market_blp
+    from app.routes.schwab_market_data import schwab_market_blp
     from app.routes.universe import universe_blp
     from app.routes.factors import factors_blp
     import app.routes.fundamental_sync  # noqa: F401
@@ -101,6 +102,7 @@ def register_human_blueprints(api: Api) -> None:
         (backtest_center_blp, "/api/backtest"),
         (strategy_evolution_blp, "/api/strategy-evolution"),
         (market_blp, "/api/market"),
+        (schwab_market_blp, "/api/market/schwab"),
         (universe_blp, "/api/universes"),
         (factors_blp, "/api/factors"),
         (market_modules_blp, "/api/market-modules"),
@@ -310,6 +312,24 @@ def enrich_spec(spec_dict: dict) -> dict:
                                 "schema": {"$ref": "#/components/schemas/HumanSuccessEnvelope"},
                             }
                         },
+                    }
+            if path.startswith("/api/market/schwab/"):
+                op["x-visibility"] = "private"
+                op["security"] = [{"HumanJWT": []}]
+                responses["403"] = {"description": "Administrator access required"}
+                if path.endswith("/exchange-code"):
+                    op["requestBody"] = {
+                        "required": True,
+                        "content": {"application/json": {"schema": {
+                            "type": "object",
+                            "properties": {
+                                "code": {"type": "string", "writeOnly": True},
+                                "callback_url": {"type": "string", "writeOnly": True},
+                                "redirect_url": {"type": "string", "writeOnly": True},
+                                "redirect_uri": {"type": "string"},
+                            },
+                            "anyOf": [{"required": [key]} for key in ("code", "callback_url", "redirect_url")],
+                        }}},
                     }
             if "x-visibility" not in op:
                 if path == "/metrics":

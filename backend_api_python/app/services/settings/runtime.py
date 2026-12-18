@@ -74,6 +74,20 @@ def refresh_runtime_services() -> None:
     except Exception as exc:
         logger.warning("reset_search_service skipped: %s", exc)
 
+    try:
+        schwab_auth = importlib.import_module("app.services.schwab_market_data.auth")
+        if hasattr(schwab_auth, "reset_schwab_token_manager"):
+            schwab_auth.reset_schwab_token_manager()
+    except Exception as exc:
+        logger.warning("reset_schwab_token_manager skipped: %s", exc)
+
+    try:
+        market_mod = importlib.import_module("app.services.market_data_service")
+        if hasattr(market_mod, "market_data") and hasattr(market_mod.market_data, "reload_from_env"):
+            market_mod.market_data.reload_from_env()
+    except Exception as exc:
+        logger.warning("market_data.reload_from_env skipped: %s", exc)
+
     singleton_fields = [
         ("app.services.fast_analysis", "_fast_analysis_service"),
         ("app.services.billing_service", "_billing_service"),
