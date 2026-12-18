@@ -33,7 +33,7 @@ def prepare(dest, source, revision):
     print(f"Vue {revision} + workspace patch OK", flush=True)
 
 
-def deploy():
+def deploy(extra=()):
     """Pull the exact three images published for this checkout before replacing containers."""
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     registry = os.environ.get("QD_WORKSPACE_REGISTRY", "ghcr.io/yaho7").rstrip("/")
@@ -43,6 +43,7 @@ def deploy():
     compose = ["docker", "compose", "-f", "docker-compose.ghcr.yml",
                "-f", "docker-compose.workspace.yml", "-f", "docker-compose.workspace.ghcr.yml"]
     run(sys.executable, "scripts/bootstrap_env.py")
+    compose.extend(extra)
     run(*compose, "config", "--quiet", env=env)
     run(*compose, "pull", env=env)
     run(*compose, "up", "-d", "--no-build", "--pull", "never", env=env)
@@ -54,14 +55,19 @@ def main():
     parser.add_argument("--vue-source", default=VUE, help="Local Git mirror or upstream clone URL")
     parser.add_argument("--check-vue", help="Trial revision for check only")
     parser.add_argument("--check-upstream", action="store_true", help="Trial backend merge in a temporary repository")
+    parser.add_argument("--overlay", type=Path, help="Append a trusted local Compose file to this invocation")
     args = parser.parse_args()
+    if args.overlay and not args.overlay.is_file():
+        parser.error("--overlay requires a local Compose file")
+    extra = ["-f", str(args.overlay.resolve())] if args.overlay else []
+    compose = COMPOSE + extra
     if args.action != "check" and (args.check_vue or args.check_upstream):
         parser.error("Trial revisions are only supported with check")
     if args.action == "deploy":
-        deploy()
+        deploy(extra)
         return
     if args.action == "stop":
-        run(*COMPOSE, "stop")
+        run(*compose, "stop")
         return
     with tempfile.TemporaryDirectory(prefix="qd-workspace-") as tmp:
         dest = Path(tmp) / "vue"
@@ -71,7 +77,7 @@ def main():
             run(sys.executable, "scripts/bootstrap_env.py")
         else:
             env.setdefault("POSTGRES_PASSWORD", secrets.token_hex(18))
-        run(*COMPOSE, "config", "--quiet", env=env)
+        run(*compose, "config", "--quiet", env=env)
         if args.action == "check":
             if args.check_upstream:
                 preview = Path(tmp) / "preview.git"
@@ -81,9 +87,9 @@ def main():
                 print("No textual conflicts with upstream main (committed files only).")
             return
         if args.action == "build":
-            run(*COMPOSE, "build", "workspace", "frontend", env=env)
+            run(*compose, "build", "workspace", "frontend", env=env)
             return
-        run(*COMPOSE, "up", "-d", "--build", env=env)
+        run(*compose, "up", "-d", "--build", env=env)
 
 
 if __name__ == "__main__":

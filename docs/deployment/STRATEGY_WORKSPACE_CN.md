@@ -49,3 +49,5 @@ docker run --rm --network none --read-only --tmpfs /projects --tmpfs /tmp \
 ```
 
 启动和更新使用同一个脚本。单独运行默认 Compose 或官方预构建启动器会跳过工作区。用 `python3 scripts/workspace.py stop` 停止整个项目并保留卷。
+
+如需挂载独立的受信项目，可追加 `--overlay /absolute/path/compose.local.yml`。脚本将该文件放在所有内置 Compose 文件之后。先用 `check` 验证。每次启动、升级和停止都要带上同一参数。覆盖文件可以修改容器权限，仅使用已审核的本地文件。

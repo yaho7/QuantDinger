@@ -49,3 +49,5 @@ docker run --rm --network none --read-only --tmpfs /projects --tmpfs /tmp \
 ```
 
 Use the same launcher for upgrades. Default Compose and prebuilt launchers skip the workspace overlay. Run `python3 scripts/workspace.py stop` to stop the full stack and keep volumes.
+
+Append `--overlay /absolute/path/compose.local.yml` to mount independent trusted projects. The script applies this file after all built-in Compose files. Validate with `check` first and supply the same option for each start, upgrade and stop. Review local overrides for changes to container permissions.
