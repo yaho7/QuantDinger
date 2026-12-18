@@ -32,13 +32,13 @@ QuantDinger 在完整保留原有受限沙箱 **Strategy API V2** 模式的基�
 - 所有平台交互均通过每轮运行专属的 **本机回环 HTTP JSON-RPC 桥**（`127.0.0.1:<随机端口>` + 256 位随机 Bearer Token）完成，严格绑定当前 `(user_id, strategy_id, strategy_run_id, runtime_fencing_token)`。
 - 外部项目路径严格限制在 `OPEN_PYTHON_PROJECTS_ROOT` 内，防止路径穿越。
 - 停止策略默认仅优雅退出进程（`ctx.is_stopping()` → `SIGTERM` → `SIGKILL`），**不会隐式清仓**；仅在显式调用停止并平仓（`close_positions=true`）时才经统一风控链路平仓。
-- 新建部署默认 `executionMode="signal"`（模拟盘）且初始状态为 `stopped`。
+- 新建部署默认 `executionMode="signal"`（仅发送信号，不连接券商执行）且初始状态为 `stopped`。
 
 ---
 
 ## 2. AI Agent 与编程助手快速接入指南
 
-外部 AI Agent（通过 `/api/agent/v1` 使用**管理员名下**的 Agent Token）或编程助手（Cursor / Claude Code / Codex / MCP）可按以下 5 步全自动完成接入：
+先看 [AI 迁移指南和离线示例](../llm-guides/strategy-migration_CN.md)。以下 Agent Gateway 请求需要有效管理员名下且具备相应权限的 Agent Token。每项操作使用独立的幂等键。第 3 至 5 步会改变平台状态，仅执行明确获准的步骤。
 
 ### 第 1 步：检查或开启设置开关
 
@@ -82,7 +82,7 @@ QuantDinger 在完整保留原有受限沙箱 **Strategy API V2** 模式的基�
   ```
 - **人类 Web API**：`POST /api/strategies/script-sources/create`。
 
-### 第 4 步：创建策略部署（默认模拟盘、停止状态）
+### 第 4 步：创建策略部署（默认信号模式、停止状态）
 
 ```bash
 curl -X POST http://localhost:8888/api/agent/v1/strategies \
@@ -203,12 +203,12 @@ def run(ctx):
 | 持久化状态 | `ctx.state.get/set/update/delete/all/save()`（持久化至 PostgreSQL `strategy_runtime_state`） |
 | 平台行情（含 Schwab） | `ctx.get_quote(...)`、`ctx.get_quotes(...)`、`ctx.get_klines(...)`、`ctx.get_order_book(...)`、`ctx.subscribe_quotes(...)` |
 | 账户与持仓 | `ctx.get_account()`、`ctx.get_portfolio()`、`ctx.get_positions(scope="strategy"\|"account")`、`ctx.get_position(symbol)` |
-| 统一交易执行 | `ctx.order(...)`、`ctx.order_notional(...)`（别名 `order_value`）、`ctx.order_target(...)`、`ctx.order_target_value(...)`、`ctx.order_target_percent(...)`、`ctx.cancel_order(cid)`、`ctx.get_order_status(cid)`、`ctx.get_orders(status, limit)`、`ctx.get_fills(symbol, limit)` |
+| 统一交易执行 | `ctx.order(...)`、`ctx.order_notional(...)`（别名 `order_value`）、`ctx.order_target(...)`、`ctx.order_target_value(...)`、`ctx.order_target_percent(...)`、`ctx.cancel_order(cid)`、`ctx.get_order_status(cid)`、`ctx.get_orders(status="all", limit=50)`、`ctx.get_fills(symbol="", limit=50)` |
 
 ---
 
 ## 5. 异常恢复与防重入
 
 - 子进程异常退出（`exit_code != 0`）时，监管器记录错误日志并按指数退避自动重启（默认 `max_restarts=5`，稳定运行 60 秒后清零计数）。
-- 重启后复用同一 `strategy_run_id`，自动恢复 `ctx.state` 及 `ctx.data_dir` 数据，可通过 `ctx.get_orders()` 与 `ctx.get_positions()` 对账未结订单与持仓。
+- 同一轮运行内子进程重启后，策略代码应读取 `ctx.state` 和 `ctx.data_dir` 恢复状态。再次提交订单前，通过 `ctx.get_orders()`、`ctx.get_fills()` 和 `ctx.get_positions()` 对账订单、成交和持仓。
 - 租约失效或被新轮次抢占（fencing token 失效）时，RPC 桥立即拒绝下单（`HTTP 410`）并终止旧子进程；超过重启上限时自动停止策略，**绝不隐式平仓**。

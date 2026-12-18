@@ -26,6 +26,7 @@
 | [券商接入](broker_CN.md) | `broker` | 用模拟客户端验证持仓格式 |
 | [行情数据](data_CN.md) | `data` | 验证不同场所的同名标的不串价 |
 | [图表指标](indicator_CN.md) | `indicator` | 用模拟数据检查图表输出 |
+| [迁移已有私有策略](strategy-migration_CN.md) | 见指南 | 选择 V2 或 Open Python，离线对比信号 |
 | [策略开发](strategy_CN.md) | `strategy` | 检查回调与预热长度 |
 | [因子开发](factor_CN.md) | `factor` | 用五个价格验证计算窗口 |
 | [MCP 工具](mcp_CN.md) | `mcp` | 验证工具参数和 API 权限 |

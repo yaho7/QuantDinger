@@ -2,6 +2,8 @@
 
 [任务索引](README_CN.md) · [English](strategy.md)
 
+改造已有策略请先读[迁移指南](strategy-migration_CN.md)，选择 V2 或 Open Python 并核对行情、订单和状态接口。
+
 在已完成[开发环境配置](README_CN.md)的仓库根目录操作。可直接把下面的任务交给编程助手。
 
 > 实现一个只做多的通道突破示例，通道只使用此前已收盘的 K 线。说明跳空和历史数据不足时的信号表现。

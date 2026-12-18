@@ -33,13 +33,13 @@ Open Python strategies are **disabled by default** and require both:
 - All platform interactions go over a per-run **loopback HTTP JSON-RPC bridge** (`127.0.0.1:<ephemeral_port>`) authenticated with a 256-bit random Bearer token and bound strictly to that strategy's `(user_id, strategy_id, strategy_run_id, runtime_fencing_token)`.
 - External project directories are confined to `OPEN_PYTHON_PROJECTS_ROOT` (symlink & path-traversal protected).
 - Stopping a strategy signals graceful exit (`ctx.is_stopping()`, `SIGTERM`, then `SIGKILL`) and **never implicitly closes positions** unless the operator explicitly invokes stop-and-close (`close_positions=true`).
-- New deployments default to `executionMode="signal"` (paper/simulated mode) and start `stopped`.
+- New deployments default to `executionMode="signal"` (signals only, no broker execution) and start `stopped`.
 
 ---
 
 ## 2. AI Agent & Coding Assistant Quick Integration Guide
 
-External AI agents (MCP / Agent Gateway `/api/agent/v1` with an **admin-owned** Agent Token) and coding assistants can create, validate, deploy, start, monitor, and stop Open Python strategies through standard JSON APIs.
+Start with the [AI migration guide and offline example](../llm-guides/strategy-migration.md). The Agent Gateway examples require an active administrator’s Agent Token with the stated scopes. Use distinct idempotency keys per operation. Steps 3–5 change platform state. Run only explicitly authorized steps.
 
 ### Step 1: Check Feature Flag or Enable in Settings (Admin JWT)
 
@@ -86,7 +86,7 @@ Look for `"open_python_strategies_enabled": true`. If false, enable via `POST /a
   ```
 - **Human Web API (Admin JWT)**: `POST /api/strategies/script-sources/create`.
 
-### Step 4: Create Stopped Deployment (Default Paper/Signal Mode)
+### Step 4: Create Stopped Deployment (Signal Mode)
 
 ```bash
 curl -X POST http://localhost:8888/api/agent/v1/strategies \
@@ -229,6 +229,6 @@ The pure-stdlib `quantdinger_sdk` module is automatically injected into `PYTHONP
 ## 5. Crash Recovery & Restart Semantics
 
 - Abnormal child exits (`returncode != 0`) are logged to `qd_strategy_logs` and automatically restarted with bounded exponential backoff up to `max_restarts` (default `5`; counter resets after 60s of healthy uptime).
-- On restart, the child reconnects to the same `strategy_run_id`, reloads `ctx.state` and files in `ctx.data_dir`, and reconciles open/completed orders via `ctx.get_orders()` and positions via `ctx.get_positions()`.
+- After a supervised child restart within the same run, restore strategy state from `ctx.state` and `ctx.data_dir`. Strategy code must reconcile orders, fills and positions via `ctx.get_orders()`, `ctx.get_fills()` and `ctx.get_positions()` before submitting another order.
 - Lease expiration or fencing-token invalidation immediately revokes the RPC bridge (`HTTP 410`) and terminates the child so duplicate runners cannot submit orders.
 - Exhausting `max_restarts` stops the strategy cleanly without closing positions.

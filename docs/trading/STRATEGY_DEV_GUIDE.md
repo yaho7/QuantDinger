@@ -5,7 +5,7 @@
 > Applies to: the current executable QuantDinger strategy contract
 > Audience: first-time strategy authors, indicator-conversion users, and developers targeting both backtest and live execution
 
-QuantDinger has one current executable Python strategy contract: **Strategy API V2**. The same source compiles into a strategy manifest used by backtest and live runtimes for instruments, subscriptions, events, order intents, portfolio accounting, and protection rules.
+This guide covers **Strategy API V2**, the default sandboxed runtime. For autonomous loops and external packages, see the [migration guide for V2 and Open Python](../llm-guides/strategy-migration.md). The same source compiles into a strategy manifest used by backtest and live runtimes for instruments, subscriptions, events, order intents, portfolio accounting, and protection rules.
 
 The source owns its market, instruments, timeframe, schedules, and trading logic. Single-timeframe is the default; a source declares several timeframes only when its logic explicitly requires cross-timeframe confirmation. Run forms provide dates, initial capital, costs, source-permitted leverage, and user parameters; they do not override source-controlled markets, symbols, or timeframes.
 

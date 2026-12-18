@@ -8,7 +8,8 @@ This is the canonical instruction file for coding agents working in this reposit
 - `mcp_server/`: the tenant-scoped MCP client/server package backed by QuantDinger APIs.
 - `docs/`: product, architecture, deployment, API, Agent Gateway, and trading documentation.
 - `docker-compose*.yml` and `scripts/`: deployment topology and lifecycle tooling.
-- Frontend source is maintained outside this repository. The prebuilt frontend image is configured by the `frontend` service in `docker-compose.yml`.
+- `extensions/workspace/`: pinned upstream Vue integration, Git, uv and the terminal service. Use `scripts/workspace.py` for this fork. Plain Compose uses the upstream frontend.
+- For strategy ports and edits, start with the [AI migration guide](docs/llm-guides/strategy-migration.md) or [中文版](docs/llm-guides/strategy-migration_CN.md). Identify the runtime and sizing units before changing strategy code.
 
 ## Read by task
 

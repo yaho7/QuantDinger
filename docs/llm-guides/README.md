@@ -27,6 +27,7 @@ Show the diff and a PR draft with actual results. Do not push or post.
 | [Broker adapter](broker.md) | `broker` | Normalize a position with a fake client |
 | [Market data](data.md) | `data` | Keep identical symbols on different venues separate |
 | [Indicator](indicator.md) | `indicator` | Check a chart with mock data |
+| [Port a private strategy](strategy-migration.md) | See guide | Choose V2 or Open Python and compare signals offline |
 | [Strategy API V2](strategy.md) | `strategy` | Inspect callbacks and warm-up |
 | [Factor](factor.md) | `factor` | Test a lookback with five prices |
 | [MCP tool](mcp.md) | `mcp` | Verify tool arguments and API scopes |

@@ -2,6 +2,8 @@
 
 [All tasks](README.md) · [简体中文](strategy_CN.md)
 
+For existing strategies, use the [migration guide](strategy-migration.md) to choose V2 or Open Python and map data, orders and state.
+
 Start at the repository root after [setup](README.md). Try this task with your coding assistant.
 
 > Build a long-only channel breakout example using previously closed bars for the channel. Demonstrate how a gap and a short history affect the signal.
