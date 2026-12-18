@@ -90,3 +90,23 @@ def test_access_and_preferences(client):
                 ).status_code
                 == 400
             )
+
+
+def test_worker_skips_superseded_alert_without_access_to_secrets():
+    manager = Mock(storage_mode="db", configured=False)
+    with (
+        patch.object(c, "get_db_connection") as db,
+        patch.object(c, "get_schwab_token_manager", return_value=manager),
+        patch.object(c, "deliver") as send,
+    ):
+        cursor = db.return_value.__enter__.return_value.cursor.return_value
+        cursor.fetchall.return_value = [{"id": 3}]
+        old = int(c.time.time()) + 200
+        cursor.fetchone.side_effect = [{"deadline": old}, {"deadline": old + 40000}]
+        c.check_reminders()
+        manager.status.assert_not_called()
+        send.assert_not_called()
+        cursor.fetchone.return_value = {"deadline": old}
+        cursor.fetchone.side_effect = None
+        c.check_reminders()
+        send.assert_called_once()

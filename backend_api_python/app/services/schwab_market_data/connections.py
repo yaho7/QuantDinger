@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
@@ -12,7 +13,7 @@ from app.services.portfolio_monitor_notifications import resolve_notification_de
 from app.services.signal_notifier import SignalNotifier
 from app.utils.db import get_db_connection
 from app.utils.json_helpers import safe_json_loads
-from .auth import get_schwab_token_manager
+from .auth import _PROVIDER_KEY, get_schwab_token_manager
 
 
 def verify_access(token):
@@ -66,7 +67,9 @@ def preferences(uid, values=None):
 
 
 def renewal_link():
-    base = os.getenv("FRONTEND_URL", "").split(",")[0].strip()
+    from app.services.settings.env_file import read_env_file
+
+    base = (read_env_file().get("FRONTEND_URL") or os.getenv("FRONTEND_URL", "")).split(",")[0].strip()
     url = urlsplit(base)
     if url.scheme != "https" or not url.hostname or url.username or url.password:
         return ""
@@ -104,7 +107,6 @@ def deliver(row, deadline, remaining):
     uid = row["id"]
     cfg = resolve_notification_delivery(uid, {"channels": channels})
     lang = "zh" if str(cfg.get("language")).startswith("zh") else "en"
-    from pathlib import Path
 
     messages = json.loads(Path(__file__).with_name("reminders.json").read_text(encoding="utf8"))[lang]
     link = renewal_link()
@@ -129,13 +131,26 @@ def deliver(row, deadline, remaining):
             _claim(key, release=True)
 
 
+def _deadline(manager):
+    if manager.storage_mode == "db":
+        # Web settings can change after the Celery worker started. Read only
+        # expiry metadata and do not require credentials or decrypt tokens.
+        with get_db_connection() as db:
+            cur = db.cursor()
+            cur.execute(
+                """SELECT floor(extract(epoch FROM refresh_expires_at))::bigint AS deadline
+                        FROM qd_market_provider_tokens WHERE provider=?""",
+                (_PROVIDER_KEY,),
+            )
+            return (cur.fetchone() or {}).get("deadline")
+    status = manager.status()
+    return None if status["needs_reauth"] else status.get("refresh_expires_at")
+
+
 def check_reminders():
     manager = get_schwab_token_manager()
-    if not manager.configured:
-        return
-    status = manager.status()
-    deadline = status.get("refresh_expires_at")
-    if not deadline or status["needs_reauth"]:
+    deadline = _deadline(manager)
+    if not deadline or deadline <= time.time():
         return
     with get_db_connection() as db:
         cur = db.cursor()
@@ -144,6 +159,6 @@ def check_reminders():
                     WHERE u.role='admin' AND u.status='active'""")
         rows = cur.fetchall()
     for row in rows:
-        if manager.status().get("refresh_expires_at") != deadline:
+        if _deadline(manager) != deadline:
             break
         deliver(row, deadline, deadline - time.time())

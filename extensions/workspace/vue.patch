@@ -175,3 +175,20 @@ index 2ee926e..6a6cb69 100644
 +    ProjectWorkspace: () => import('@/workspace/ProjectWorkspace.vue'),
      AiModelSelect: () => import('@/components/AiModelSelect.vue'),
      AiComposer: () => import('@/components/AiComposer.vue'),
+diff --git a/src/components/NoticeIcon/NoticeIcon.vue b/src/components/NoticeIcon/NoticeIcon.vue
+index bb4deee..52c8934 100644
+--- a/src/components/NoticeIcon/NoticeIcon.vue
++++ b/src/components/NoticeIcon/NoticeIcon.vue
+@@ -142,4 +142,12 @@
+
+         <div v-if="!isHtmlReport" class="notice-detail-actions">
++          <a-button
++            v-if="detailNotice.signal_type === 'oauth_expiry' && $store.getters.roles.some(role => role.id === 'admin')"
++            type="primary"
++            href="#/broker-accounts?provider=schwab"
++            @click="detailVisible = false"
++          >
++            <a-icon type="link" /> Charles Schwab
++          </a-button>
+           <a-button v-if="detailNotice.payload && detailNotice.payload.monitor_id" type="primary" @click="goToPortfolio">
+             <a-icon type="fund" />
