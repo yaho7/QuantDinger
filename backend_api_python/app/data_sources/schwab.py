@@ -374,6 +374,7 @@ class SchwabMarketDataSource(BaseDataSource):
             "change": primary_change,
             "changePercent": primary_pct,
             "volume": volume,
+            "quote_timestamp": quote_time,
             "bid": bid,
             "ask": ask,
             "bid_size": bid_size,

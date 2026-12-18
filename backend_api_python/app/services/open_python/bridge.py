@@ -233,6 +233,7 @@ class OpenPythonBridgeServer:
             "market.klines": self._handle_market_klines,
             "market.order_book": self._handle_market_order_book,
             "market.subscribe": self._handle_market_subscribe,
+            "account.alpaca_paper": self._handle_alpaca_paper,
             "account.summary": self._handle_account_summary,
             "account.portfolio": self._handle_account_portfolio,
             "account.positions": self._handle_account_positions,
@@ -496,6 +497,25 @@ class OpenPythonBridgeServer:
             "available_cash": available_cash,
             "positions": positions,
         }
+
+    def _handle_alpaca_paper(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        import re
+        from app.services.live_trading.factory import create_client
+
+        config = self._exchange_config
+        key = str(config.get("api_key") or config.get("apiKey") or "").strip()
+        paper = config.get("paper")
+        if paper is None:
+            paper = config.get("is_paper")
+        if (self.execution_mode != "live" or str(config.get("exchange_id")).lower() != "alpaca"
+                or not key.upper().startswith("PK")
+                or (paper is not None and str(paper).strip().lower() not in {"true", "1", "yes", "on", "paper"})):
+            raise ValueError("A bound Alpaca Paper credential is required")
+        symbol = str(params.get("symbol") or "").strip().upper()
+        if symbol and not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}", symbol):
+            raise ValueError("Invalid US equity symbol")
+        client = create_client(config, market_type="spot", user_id=self.user_id)
+        return client.paper_snapshot(symbol)
 
     def _handle_account_summary(self, _params: Dict[str, Any]) -> Dict[str, Any]:
         positions = self._strategy_positions()

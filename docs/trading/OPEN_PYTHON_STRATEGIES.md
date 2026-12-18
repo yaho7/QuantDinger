@@ -232,3 +232,7 @@ The pure-stdlib `quantdinger_sdk` module is automatically injected into `PYTHONP
 - After a supervised child restart within the same run, restore strategy state from `ctx.state` and `ctx.data_dir`. Strategy code must reconcile orders, fills and positions via `ctx.get_orders()`, `ctx.get_fills()` and `ctx.get_positions()` before submitting another order.
 - Lease expiration or fencing-token invalidation immediately revokes the RPC bridge (`HTTP 410`) and terminates the child so duplicate runners cannot submit orders.
 - Exhausting `max_restarts` stops the strategy cleanly without closing positions.
+
+## Read-only paper account checks
+
+`ctx.get_alpaca_paper_snapshot()` requires an execution binding to Alpaca Paper and is unavailable in signal mode. It returns `paper`, `blocked`, `cash`, `equity`, `buying_power`, clock fields (`open`, `timestamp`, `next_close` in seconds), account-wide `positions` and `open_order_ids`. Passing a US equity symbol returns only paper, tradable and fractionable flags. Block submissions on snapshot errors. Account inventory does not establish strategy ownership. Schwab batch quotes expose the bid/ask event time as `quote_timestamp` in milliseconds. Never substitute trade or receipt time for missing quote time.

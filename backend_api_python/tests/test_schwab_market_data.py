@@ -193,6 +193,7 @@ def test_schwab_quotes_batch_symbol_mapping_and_freshness():
     assert quotes["AAPL"]["bid"] == pytest.approx(225.49)
     assert quotes["AAPL"]["ask"] == pytest.approx(225.51)
     assert quotes["AAPL"]["timestamp"] == rth_ts_ms
+    assert quotes["AAPL"]["quote_timestamp"] == rth_ts_ms
     assert quotes["AAPL"]["stale"] is False
     assert quotes["AAPL"]["quote_source"] == "schwab:quote"
     assert quotes["BRK.B"]["last"] == pytest.approx(460.25)
@@ -456,6 +457,7 @@ def test_stream_quote_time_does_not_refresh_stale_trade():
     assert stream.get_quote("QQQ") is None
     send(**{"3": 102, "35": now, "29": 99, "33": 102.2, "42": 0.6, "49": True})
     row = stream.get_quote("QQQ")
+    assert row["quote_timestamp"] == now
     assert (row["last"], row["mark"], row["changePercent"], row["regular_last"]) == (102, 102.2, 0.6, 99)
 
 

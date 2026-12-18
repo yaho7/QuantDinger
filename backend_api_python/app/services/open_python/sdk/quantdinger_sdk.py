@@ -331,6 +331,13 @@ class StrategyContext:
         res = self._rpc("account.summary")
         return dict(res) if isinstance(res, dict) else {}
 
+    def get_alpaca_paper_snapshot(self, symbol: str = "") -> Dict[str, Any]:
+        """Read Paper balances, clock, positions and open IDs, or check one equity."""
+        res = self._rpc("account.alpaca_paper", {"symbol": symbol})
+        if not isinstance(res, dict) or res.get("paper") is not True:
+            raise ValueError("Alpaca Paper verification failed")
+        return res
+
     def get_portfolio(self) -> Dict[str, Any]:
         res = self._rpc("account.portfolio")
         return dict(res) if isinstance(res, dict) else {}

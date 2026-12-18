@@ -393,6 +393,9 @@ class SchwabMarketStreamer:
                     if value is not None:
                         quote[key] = value
 
+                if bid is not None or ask is not None:
+                    # A later trade tick must not advance the BBO event time.
+                    quote["quote_timestamp"] = quote_time or 0
                 if bid is not None and bid > 0:
                     quote["bid"] = bid
                 if ask is not None and ask > 0:

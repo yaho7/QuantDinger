@@ -869,6 +869,31 @@ class AlpacaClient:
 
     # ==================== Query Methods ====================
 
+    def paper_snapshot(self, symbol: str = "") -> Dict[str, Any]:
+        """Read authoritative Paper data without credential or account identifiers."""
+        if self.config.paper is not True:
+            raise ValueError("Alpaca Paper required")
+        self._ensure_connected()
+        if symbol:
+            asset = self._asset(symbol)
+            return {"paper": True, "tradable": asset.tradable is True,
+                    "fractionable": asset.fractionable is True}
+        account = self._trading_client.get_account()
+        clock = self._trading_client.get_clock()
+        positions = self._trading_client.get_all_positions()
+        orders = self.get_orders(status="open", limit=500, raise_on_error=True)
+        return {
+            "paper": True, "cash": str(account.cash), "equity": str(account.equity),
+            "buying_power": str(account.buying_power),
+            "blocked": account.trading_blocked is not False or account.account_blocked is not False,
+            "open": clock.is_open is True, "timestamp": clock.timestamp.timestamp(),
+            "next_close": clock.next_close.timestamp(),
+            "positions": [{"symbol": p.symbol, "qty": str(p.qty),
+                           "avg_entry_price": str(p.avg_entry_price),
+                           "qty_available": str(getattr(p, "qty_available", None))} for p in positions],
+            "open_order_ids": [row["id"] for row in orders],
+        }
+
     def get_account_summary(self) -> Dict[str, Any]:
         """Get account snapshot — mirrors IBKR's accountSummary shape loosely."""
         try:

@@ -212,3 +212,7 @@ def run(ctx):
 - 子进程异常退出（`exit_code != 0`）时，监管器记录错误日志并按指数退避自动重启（默认 `max_restarts=5`，稳定运行 60 秒后清零计数）。
 - 同一轮运行内子进程重启后，策略代码应读取 `ctx.state` 和 `ctx.data_dir` 恢复状态。再次提交订单前，通过 `ctx.get_orders()`、`ctx.get_fills()` 和 `ctx.get_positions()` 对账订单、成交和持仓。
 - 租约失效或被新轮次抢占（fencing token 失效）时，RPC 桥立即拒绝下单（`HTTP 410`）并终止旧子进程；超过重启上限时自动停止策略，**绝不隐式平仓**。
+
+## 只读模拟账户检查
+
+`ctx.get_alpaca_paper_snapshot()` 仅允许绑定了 Alpaca Paper 凭据的执行通道，普通 signal 模式不可用。返回 `paper`、`blocked`、`cash`、`equity`、`buying_power`、交易时钟（`open`、`timestamp`、`next_close`，秒）、账户级 `positions` 和 `open_order_ids`。传入美股代码时仅返回模拟环境、可交易和碎股标志。快照失败时阻止发单，不可将读取错误当作空仓。账户级持仓不代表策略可售数量。Schwab 批量报价的 `quote_timestamp` 为买卖盘事件毫秒时间，缺失时不得用成交或接收时间替代。
