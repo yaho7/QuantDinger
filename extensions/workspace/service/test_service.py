@@ -96,19 +96,23 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             "expires_in": 900,
             "interval": 5,
         }
-        with patch.object(
+        with patch.object(server.GitHub, "identity", new=AsyncMock(return_value="demo")), patch.object(
             server.GitHub,
             "post",
             new=AsyncMock(side_effect=[device, {"access_token": "secret"}]),
         ):
             self.assertEqual(
-                await self.call("authorize"), {"code": "123", "interval": 5}
+                await self.call("authorize"), {"code": "123", "interval": 5, "expires": 900}
             )
             with patch.object(server, "time") as clock:
                 import time
 
                 clock.monotonic.return_value = time.monotonic() + 10
-                self.assertEqual(await self.call("poll"), {"connected": True})
+                result = await self.call("poll")
+                self.assertTrue(result["connected"])
+                self.assertEqual(result["login"], "demo")
+                self.assertLessEqual(result["expires"], 3600)
+                self.assertNotIn("secret", str(await self.call("list")))
         self.assertIn(
             "error", await self.call("clone", repository="https://evil.test/proj")
         )
@@ -150,6 +154,21 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     )
             await self.call("disconnect")
             self.assertFalse((await self.call("list"))["connected"])
+
+    async def test_github_failures(self):
+        with patch.object(server, "CLIENT", "fixture"), patch.object(server.GitHub, "post",
+                  new=AsyncMock(side_effect=[{"device_code":"hidden", "user_code":"123",
+                    "expires_in":900, "interval":5}, {"error":"slow_down"}, {"error":"access_denied"}])):
+            await self.call("authorize")
+            import time
+            start = time.monotonic()
+            with patch.object(server, "time") as clock:
+                clock.monotonic.return_value = start + 6
+                self.assertEqual((await self.call("poll"))["interval"], 10)
+                clock.monotonic.return_value += 12
+                self.assertEqual((await self.call("poll"))["error"], "github_denied")
+                self.assertEqual((await self.call("poll"))["error"], "expired")
+                self.assertFalse((await self.call("list"))["login"])
 
     async def test_terminal(self):
         await self.call("init")

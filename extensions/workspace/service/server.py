@@ -120,7 +120,7 @@ class GitHub:
         self.clear()
 
     def clear(self):
-        self.device = self.token = ""
+        self.login = self.device = self.token = ""
         self.deadline = self.poll_at = 0
 
     @property
@@ -145,6 +145,21 @@ class GitHub:
                 raise ValueError("github_failed")
             return await r.json()
 
+    async def identity(self, token):
+        async with ClientSession(timeout=ClientTimeout(total=10)) as session:
+            async with session.get("https://api.github.com/user", allow_redirects=False,
+                                   headers={"Authorization": "Bearer " + token}) as res:
+                if res.status == 200:
+                    login = (await res.json()).get("login")
+                    if isinstance(login, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", login):
+                        return login
+        raise ValueError("github_failed")
+
+    def status(self):
+        connected = bool(self.access)
+        return {"connected": connected, "login": self.login,
+                "expires": max(0, int(self.deadline - time.monotonic())) if connected else 0}
+
     async def authorize(self, action):
         if action == "disconnect":
             self.clear()
@@ -158,9 +173,9 @@ class GitHub:
             self.deadline = time.monotonic() + res["expires_in"]
             self.interval = max(5, res["interval"])
             self.poll_at = time.monotonic() + self.interval
-            return {"code": res["user_code"], "interval": self.interval}
+            return {"code": res["user_code"], "interval": self.interval, "expires": res["expires_in"]}
         if self.access:
-            return {"connected": True}
+            return self.status()
         if not self.device:
             raise ValueError("expired")
         if time.monotonic() >= self.poll_at:
@@ -171,16 +186,17 @@ class GitHub:
             )
             if res.get("access_token"):
                 self.device = ""
+                self.login = await self.identity(res["access_token"])
                 self.token = res["access_token"]
                 self.deadline = time.monotonic() + min(
                     3600, res.get("expires_in", 3600)
                 )
-                return {"connected": True}
+                return self.status()
             if res.get("error") == "slow_down":
                 self.interval += 5
             elif res.get("error") != "authorization_pending":
                 self.clear()
-                raise ValueError("github_denied")
+                raise ValueError("expired" if res.get("error") == "expired_token" else "github_denied")
             self.poll_at = time.monotonic() + self.interval
         return {"interval": self.interval}
 
@@ -265,7 +281,7 @@ class Workspace:
                 "projects": sorted(
                     p.name for p in (ROOT / str(ADMIN)).glob("*") if p.is_dir()
                 ),
-                "connected": bool(self.github.access),
+                **self.github.status(),
                 "configured": bool(CLIENT),
             }
         if self.lock.locked():
@@ -382,9 +398,10 @@ def application():
     async def api(request):
         try:
             res = await service.handle(request)
-        except (ValueError, KeyError, ClientError, TimeoutError):
+        except (ValueError, KeyError, ClientError, TimeoutError) as exc:
             # Do not include upstream response bodies, URLs or credentials in errors.
-            res = {"error": "operation_failed"}
+            reason = str(exc)
+            res = {"error": reason if reason in {"expired", "github_denied", "github_failed", "busy"} else "operation_failed"}
         return web.json_response(res, headers={"Cache-Control": "no-store"})
 
     app = web.Application(client_max_size=2 * 1024 * 1024)

@@ -20,7 +20,7 @@ python3 scripts/workspace.py
 
 1. 在 GitHub 创建 GitHub App，开启 [Device Flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)，只授予 Contents 只读权限，安装到需要读取的仓库。
 2. 把公开的 Client ID 写入根目录 `.env` 的 `WORKSPACE_GITHUB_CLIENT_ID` 并重跑启动命令。无需配置私钥、Client Secret 或个人令牌。公开仓库可以跳过授权。
-3. 点击「授权 GitHub」，只在 GitHub 页面确认自己刚申请的设备码。输入项目名和 `owner/repo`，点击「克隆」。拉取时填写原仓库名。认证在临时裸仓库中完成，项目只收到 Git bundle。服务最多使用内存中的授权一小时。断开或重启会清除本地授权，彻底撤销请在 GitHub 设置中操作。
+3. 在项目工作区顶部点击「绑定 GitHub」，选择「复制设备码并打开 GitHub」。若浏览器禁止复制，请手动输入显示的设备码。只在 GitHub 页面确认自己刚申请的设备码。工作区自动轮询并显示绑定账号和剩余时间。拒绝或过期后可重新绑定。输入项目名和 `owner/repo`，点击「克隆」。拉取时填写原仓库名。认证在临时裸仓库中完成，项目只收到 Git bundle。服务最多使用内存中的授权一小时。断开或重启会清除本地授权，彻底撤销请在 GitHub 设置中操作。
 4. 支持本地提交和分支，拉取要求工作区干净且只能快进。按钮不提供推送、子模块或 Git LFS 同步。提交前检查包含未跟踪文件的列表，避免提交密钥。终端里的 Git 不会获得网页授权。
 
 ## 运行和导入
