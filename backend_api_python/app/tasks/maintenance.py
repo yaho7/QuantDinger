@@ -97,3 +97,10 @@ def run_market_catalog_sync(self):
     from app.services.market_catalog_sync import run_market_catalog_sync_inline
 
     return run_market_catalog_sync_inline("celery-beat")
+
+
+@celery_app.task(name="quantdinger.tasks.schwab_reminders")
+def schwab_reminders():
+    from app.services.schwab_market_data.connections import check_reminders
+
+    check_reminders()

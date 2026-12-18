@@ -152,3 +152,32 @@ def get_schwab_orderbook(symbol: str):
         return jsonify({"code": 0, "msg": str(exc), "data": None}), exc.status_code
     except Exception:
         return jsonify({"code": 0, "msg": "Schwab market data unavailable", "data": None}), 502
+
+
+@schwab_market_blp.route("/verify", methods=["POST"])
+@login_required
+@admin_required
+def verify_schwab():
+    """Verify Market Data and Trader read access without returning account identifiers."""
+    from app.services.schwab_market_data.connections import verify_access
+
+    try:
+        token = get_schwab_token_manager().get_valid_access_token()
+        return jsonify(code=1, msg="success", data=verify_access(token))
+    except SchwabAuthError as exc:
+        return jsonify(code=0, msg="Schwab authorization unavailable", data=None), exc.status_code
+
+
+@schwab_market_blp.route("/reminders", methods=["GET", "POST"])
+@login_required
+@admin_required
+def schwab_reminders():
+    """Read or update the current administrator's Schwab renewal reminders."""
+    from flask import g
+    from app.services.schwab_market_data.connections import preferences
+
+    try:
+        values = (request.get_json(silent=True) or {}) if request.method == "POST" else None
+        return jsonify(code=1, msg="success", data=preferences(g.user_id, values))
+    except ValueError:
+        return jsonify(code=0, msg="Invalid reminder settings", data=None), 400

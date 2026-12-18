@@ -1,0 +1,4 @@
+{
+  "zh": {"title":"Schwab 授权即将到期","body":"Schwab 授权剩余不足 {hours} 小时。请登录 QuantDinger，进入连接 → Charles Schwab → 续授权。"},
+  "en": {"title":"Schwab authorization expires soon","body":"Schwab authorization expires within {hours} hours. Sign in to QuantDinger and open Connections → Charles Schwab → Renew."}
+}

@@ -317,6 +317,18 @@ def enrich_spec(spec_dict: dict) -> dict:
                 op["x-visibility"] = "private"
                 op["security"] = [{"HumanJWT": []}]
                 responses["403"] = {"description": "Administrator access required"}
+                if path.endswith("/reminders") and method == "post":
+                    op["requestBody"] = {
+                        "required": True,
+                        "content": {"application/json": {"schema": {
+                            "type": "object", "required": ["enabled", "hours"],
+                            "properties": {
+                                "enabled": {"type": "boolean"},
+                                "hours": {"type": "array", "minItems": 1, "maxItems": 12,
+                                          "items": {"type": "integer", "minimum": 1, "maximum": 167}},
+                            },
+                        }}},
+                    }
                 if path.endswith("/exchange-code"):
                     op["requestBody"] = {
                         "required": True,

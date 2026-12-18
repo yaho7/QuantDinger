@@ -506,6 +506,10 @@ def _apply_init_sql(logger, *, strict: bool = False):
                 conn, logger, name="schwab-market-provider-tokens-20261218",
                 path=Path(__file__).resolve().parent.parent.parent / "migrations" / "20261218_schwab_market_provider_tokens.sql",
             )
+            _apply_migration_component(
+                conn, logger, name="schwab-reminders-20261219",
+                path=Path(__file__).resolve().parents[2] / "migrations" / "20261219_schwab_reminders.sql",
+            )
         logger.info("Database bootstrap components are current")
         _migration_progress("all components complete")
     except Exception as exc:

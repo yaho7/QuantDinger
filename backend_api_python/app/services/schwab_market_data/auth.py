@@ -381,6 +381,8 @@ class SchwabTokenManager:
         expires_in = int(data.get("expires_in") or _DEFAULT_ACCESS_TTL_SEC)
         refresh_token = str(data.get("refresh_token") or "").strip()
         refresh_expires_in = int(data.get("refresh_token_expires_in") or _DEFAULT_REFRESH_TTL_SEC)
+        if is_new_refresh and (not refresh_token or expires_in <= 0 or refresh_expires_in <= 0):
+            raise SchwabAuthError("Incomplete Schwab authorization", status_code=502)
         refresh_expires_at = (now + refresh_expires_in) if (is_new_refresh or refresh_token) else 0.0
         return SchwabTokenState(
             access_token=access_token,

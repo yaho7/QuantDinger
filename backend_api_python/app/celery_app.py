@@ -57,6 +57,7 @@ celery_app.conf.update(
         "app.tasks.reported_pnl",
     ),
     task_routes={
+        "quantdinger.tasks.schwab_reminders": {"queue": "maintenance"},
         "quantdinger.tasks.copilot_advance": {"queue": "ai"},
         "quantdinger.tasks.copilot_recover": {"queue": "maintenance"},
         "quantdinger.tasks.ai_token_reconcile": {"queue": "maintenance"},
@@ -73,6 +74,7 @@ celery_app.conf.update(
         "quantdinger.tasks.reconcile_reported_pnl": {"queue": "maintenance"},
     },
     beat_schedule={
+        "schwab-reminders": {"task": "quantdinger.tasks.schwab_reminders", "schedule": 300.0},
         "copilot-recovery": {"task": "quantdinger.tasks.copilot_recover", "schedule": 30.0},
         "ai-token-reconcile": {"task": "quantdinger.tasks.ai_token_reconcile", "schedule": 60.0},
         "fundamental-sync": {"task": "quantdinger.tasks.fundamental_sync_tick", "schedule": 60.0},

@@ -478,7 +478,7 @@ class SignalNotifier:
             channels=channels, payload=payload, rendered=rendered,
         )
 
-    def _deliver_channels(self, *, strategy_id, symbol, signal_type, cfg, channels, payload, rendered):
+    def _deliver_channels(self, *, strategy_id, symbol, signal_type, cfg, channels, payload, rendered, user_id=None):
         targets = _safe_json(cfg.get("targets") or {})
         title = rendered.get("title") or ""
         message_plain = rendered.get("plain") or ""
@@ -498,6 +498,7 @@ class SignalNotifier:
                         title=title,
                         message=message_plain,
                         payload=payload,
+                        user_id=user_id,
                     )
                 elif c == "webhook":
                     url = (targets.get("webhook") or "").strip()
