@@ -482,3 +482,20 @@ def test_schwab_unauthorized_token_is_classified_and_redacted():
         source.get_ticker("AAPL")
     assert source.get_last_failure().code == "access_denied"
     session.get.assert_not_called()
+
+
+def test_us_equity_fallback_preserves_exact_routes_and_survives_reload():
+    service = MarketDataService()
+    service.register(FeedRoute.of("USStock"), "schwab", lambda: "default")
+    service.register(FeedRoute.of("USStock", "special"), "custom", lambda: "override")
+    for venue, product, expected, prefix in (
+        ("nyse", "spot", "default", "feed:schwab:"),
+        ("nyse", "options", "native", ""),
+        ("special", "", "override", "feed:custom:"),
+    ):
+        assert service.resolve("USStock", venue, product, lambda route: "native") == expected
+        assert service.prefix("USStock", venue, product) == prefix
+    service.reload_from_env("", us_stock_provider="schwab")
+    assert service.prefix("USStock", "nyse", "spot") == "feed:schwab:"
+    service.reload_from_env("", us_stock_provider="native")
+    assert service.prefix("USStock", "nyse", "spot") == ""

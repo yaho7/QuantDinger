@@ -63,12 +63,24 @@ class ProviderBinding:
     factory: Callable[[], MarketProvider]
 
 
+class _ProviderRoutes(dict):
+    """Look up exact routes first, then the optional default US equity feed."""
+
+    def get(self, route, default=None):
+        binding = super().get(route)
+        if binding is None and route.market == "USStock" and route.product in {"", "spot", "usstock"}:
+            fallback = super().get(FeedRoute.of("USStock"))
+            if fallback and fallback.name == "schwab":
+                return fallback
+        return binding if binding is not None else default
+
+
 class MarketDataService:
     """Register deployment-wide feeds once at startup. Never use request-supplied factories."""
 
     def __init__(self):
         self._lock = Lock()
-        self._providers = {}
+        self._providers = _ProviderRoutes()
         self.namespace = ""
 
     def register(self, route: FeedRoute, name: str, factory: Callable[[], MarketProvider]):
@@ -89,7 +101,7 @@ class MarketDataService:
         rebuilt = self.configured(env_raw, us_stock_provider=us_stock_provider)
         with self._lock:
             old = self._providers
-            self._providers = dict(rebuilt._providers)
+            self._providers = rebuilt._providers
             self.namespace = rebuilt.namespace
         for binding in old.values():
             if binding.name == "schwab" and hasattr(binding.factory, "close"):
@@ -153,18 +165,9 @@ class MarketDataService:
                     raise ValueError(f"Unknown US_STOCK_DATA_PROVIDER: {selected_us}")
         return service
 
-    def _binding(self, route):
-        providers = self._providers
-        binding = providers.get(route)
-        if not binding and route.market == "USStock" and route.product in {"", "spot", "usstock"}:
-            default = providers.get(FeedRoute.of("USStock"))
-            if default and default.name == "schwab":
-                return default
-        return binding
-
     def resolve(self, market, venue, product, native):
         route = FeedRoute.of(market, venue, product)
-        binding = self._binding(route)
+        binding = self._providers.get(route)
         return binding.factory() if binding else native(route)
 
     def prefix(self, market, venue="", product=""):
@@ -174,7 +177,7 @@ class MarketDataService:
 
         if market != "Overview":
             market = DataSourceFactory.normalize_market(market)
-        binding = self._binding(FeedRoute.of(market, venue, product))
+        binding = self._providers.get(FeedRoute.of(market, venue, product))
         return f"feed:{binding.name}:" if binding else ""
 
     @staticmethod
