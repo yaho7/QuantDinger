@@ -1,0 +1,87 @@
+diff --git a/deploy/nginx-docker.conf.template b/deploy/nginx-docker.conf.template
+index 13235c3..e09cb05 100644
+--- a/deploy/nginx-docker.conf.template
++++ b/deploy/nginx-docker.conf.template
+@@ -58,4 +58,16 @@ server {
+     }
+
++    location ^~ /api/workspaces/v1/ {
++        set $workspace_upstream http://workspace:8091;
++        proxy_pass $workspace_upstream;
++        proxy_http_version 1.1;
++        proxy_set_header Host $http_host;
++        proxy_set_header Cookie "";
++        proxy_set_header Upgrade $http_upgrade;
++        proxy_set_header Connection "upgrade";
++        proxy_read_timeout 420s;
++        client_max_body_size 2m;
++    }
++
+     location /api/ {
+         proxy_pass $backend_upstream;
+diff --git a/package.json b/package.json
+index aeba4b4..e8df1b3 100644
+--- a/package.json
++++ b/package.json
+@@ -25,4 +25,6 @@
+     "@ant-design/colors": "^8.0.1",
+     "@iconify/vue2": "^2.1.0",
++    "@xterm/addon-fit": "0.11.0",
++    "@xterm/xterm": "6.0.0",
+     "ant-design-vue": "^1.7.8",
+     "axios": "^1.20.0",
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 67ab96a..d836724 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -65,4 +65,10 @@ importers:
+         specifier: ^2.1.0
+         version: 2.1.0(vue@2.7.16(patch_hash=9285c8f92768b864497dc2d5110cf477f5a24bb61986a1ce6910dfee7a8d8d99))
++      '@xterm/addon-fit':
++        specifier: 0.11.0
++        version: 0.11.0
++      '@xterm/xterm':
++        specifier: 6.0.0
++        version: 6.0.0
+       ant-design-vue:
+         specifier: ^1.7.8
+@@ -1179,4 +1185,10 @@ packages:
+     resolution: {integrity: sha512-kPSSXE6De1XOR820C90RIo2ogvZG+c3KiHzqUoO/F34Y2shGzesfqv7o57xrxovZJH/MetF5UjroJ/R/3isoiw==}
+
++  '@xterm/addon-fit@0.11.0':
++    resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
++
++  '@xterm/xterm@6.0.0':
++    resolution: {integrity: sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==}
++
+   '@xtuc/ieee754@1.2.0':
+     resolution: {integrity: sha512-DX8nKgqcGwsc0eJSqYt5lwP4DH5FlHnmuWWBRy7X0NcaGR0ZtuyeESgMwTYVEtxmsNGY+qit4QYT/MIYTOTPeA==}
+@@ -4624,4 +4636,8 @@ snapshots:
+       '@xtuc/long': 4.2.2
+
++  '@xterm/addon-fit@0.11.0': {}
++
++  '@xterm/xterm@6.0.0': {}
++
+   '@xtuc/ieee754@1.2.0': {}
+
+diff --git a/src/views/strategy-ide/index.vue b/src/views/strategy-ide/index.vue
+index 2ee926e..292af11 100644
+--- a/src/views/strategy-ide/index.vue
++++ b/src/views/strategy-ide/index.vue
+@@ -59,4 +59,9 @@
+             <div class="ide-toolbar">
+               <div class="toolbar-left">
++                <project-workspace
++                  v-if="!scriptCodeHidden && $store.getters.roles.some(role => role.id === 'admin')"
++                  :code="scriptCode"
++                  @import="scriptCode = $event"
++                />
+                 <div class="strategy-workspace-switcher">
+                   <a-radio-group
+@@ -782,4 +787,5 @@ export default {
+   name: 'StrategyIde',
+   components: {
++    ProjectWorkspace: () => import('@/workspace/ProjectWorkspace.vue'),
+     AiModelSelect: () => import('@/components/AiModelSelect.vue'),
+     AiComposer: () => import('@/components/AiComposer.vue'),

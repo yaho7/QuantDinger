@@ -1,0 +1,254 @@
+<template>
+  <span v-if="allowed">
+    <a-button icon="folder-open" @click="open">{{ $t('title') }}</a-button>
+    <a-drawer :visible="visible" :title="$t('title')" width="min(820px, 100vw)" :keyboard="!terminal" @close="close">
+      <div class="projects">
+        <p>{{ $t('intro') }}</p>
+        <div class="line">
+          <a-select :value="name || undefined" :disabled="busy" :placeholder="$t('project')" @change="select">
+            <a-select-option v-for="item in projects" :key="item" :value="item">{{ item }}</a-select-option>
+          </a-select>
+          <a-button :disabled="busy" icon="plus" @click="select('')">{{ $t('create') }}</a-button>
+          <a-button v-if="configured" :disabled="busy" icon="github" @click="run(connected ? 'disconnect' : 'authorize')">
+            {{ $t(connected ? 'disconnect' : 'connect') }}
+          </a-button>
+        </div>
+        <small v-if="!configured">{{ $t('setup') }}</small>
+        <div v-if="device">
+          <a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">{{ $t('verify') }}</a>
+          <a-tag color="blue">{{ device }}</a-tag>
+        </div>
+        <div v-if="!name" class="line">
+          <a-input v-model.trim="draft" :placeholder="$t('name')" :max-length="48" />
+          <a-button :disabled="busy || !draft" @click="run('init')">{{ $t('init') }}</a-button>
+        </div>
+        <div class="line">
+          <a-input v-model.trim="repository" :placeholder="$t('repo')" />
+          <a-button type="primary" :disabled="busy || !repository || !(name || draft)" @click="run(name ? 'pull' : 'clone')">
+            {{ $t(name ? 'pull' : 'clone') }}
+          </a-button>
+        </div>
+        <template v-if="name">
+          <div class="line">
+            <a-tag color="blue"><a-icon type="branches" /> {{ status.branch }}</a-tag>
+            <code>{{ (status.head || '').slice(0, 12) || $t('empty') }}</code>
+            <a-button icon="reload" :disabled="busy" @click="run('status')">{{ $t('refresh') }}</a-button>
+            <a-button :disabled="busy" @click="run('diff')">{{ $t('diff') }}</a-button>
+          </div>
+          <pre class="changes">{{ status.changes || $t('clean') }}</pre>
+          <div class="line">
+            <a-auto-complete v-model="branch" :data-source="status.branches || []" :placeholder="$t('branch')" />
+            <a-button :disabled="busy || !branch" @click="run('branch')">{{ $t('newBranch') }}</a-button>
+            <a-button :disabled="busy || !branch" @click="run('switch')">{{ $t('switch') }}</a-button>
+          </div>
+          <div class="line">
+            <a-input v-model.trim="message" :placeholder="$t('message')" :max-length="256" />
+            <a-popconfirm :title="$t('commitAll')" @confirm="run('commit')">
+              <a-button :disabled="busy || !message">{{ $t('commit') }}</a-button>
+            </a-popconfirm>
+          </div>
+          <strong>{{ $t('files') }}</strong>
+          <div class="line">
+            <a-input v-model.trim="path" :disabled="busy" @change="clearPreview" />
+            <a-button :disabled="busy" @click="run('read')">{{ $t('read') }}</a-button>
+            <a-button :disabled="busy || !status.head" @click="run('revision')">{{ $t('head') }}</a-button>
+            <a-popconfirm :title="$t('replace')" @confirm="run('write')">
+              <a-button :disabled="busy || !code">{{ $t('write') }}</a-button>
+            </a-popconfirm>
+          </div>
+          <div v-if="preview" class="line">
+            <code>{{ preview.revision || path }}</code>
+            <a-popconfirm :title="$t('overwrite')" @confirm="apply">
+              <a-button type="primary" :disabled="busy">{{ $t('import') }}</a-button>
+            </a-popconfirm>
+          </div>
+          <pre v-if="output || preview">{{ preview ? preview.code : output }}</pre>
+          <div class="line">
+            <a-button icon="code" @click="terminal ? stop() : start()">{{ $t(terminal ? 'close' : 'terminal') }}</a-button>
+            <a-popconfirm :title="$t('review')" @confirm="run('sync')">
+              <a-button :disabled="busy">{{ $t('sync') }} · uv</a-button>
+            </a-popconfirm>
+          </div>
+          <div v-show="terminal" key="workspace-terminal" ref="shell" class="console" />
+        </template>
+        <a-spin v-if="busy" />
+        <a-alert v-if="error" type="error" show-icon :message="error" />
+      </div>
+    </a-drawer>
+  </span>
+</template>
+
+<script>
+import messages from './messages'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import '@xterm/xterm/css/xterm.css'
+
+const api = '/api/workspaces/v1/'
+export default {
+  i18n: { messages, fallbackLocale: 'en-US' },
+  props: { code: { type: String, default: '' } },
+  data () {
+    return {
+      visible: false,
+busy: false,
+allowed: false,
+configured: false,
+connected: false,
+terminal: false,
+      name: '',
+draft: '',
+repository: '',
+message: '',
+branch: '',
+projects: [],
+status: {},
+device: '',
+      path: 'strategy.py',
+output: '',
+error: '',
+preview: null,
+version: ''
+    }
+  },
+  mounted () { this.run('list') },
+  beforeDestroy () { this.close() },
+  methods: {
+    open () {
+      this.visible = true
+      this.run(this.name ? 'status' : 'list')
+    },
+    close () {
+      this.stop()
+      this.visible = false
+      clearTimeout(this.pollTimer)
+      this.device = ''
+    },
+    clearPreview () {
+      this.preview = null
+      this.version = this.output = ''
+    },
+    select (name) {
+      this.stop()
+      this.clearPreview()
+      this.error = this.repository = this.message = this.branch = this.draft = ''
+      this.name = name
+      this.status = {}
+      if (name) this.run('status')
+    },
+    apply () {
+      this.$emit('import', this.preview.code)
+      this.close()
+    },
+    async request (data) {
+      const response = await fetch(api, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + this.$store.getters.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+      if (!response.ok) throw new Error('failed')
+      const result = await response.json()
+      if (result.error) throw new Error(result.error)
+      return result
+    },
+    async run (action) {
+      if (this.busy) return
+      this.busy = true
+      this.error = ''
+      try {
+        const name = this.name || this.draft
+        const params = { action, name, repository: this.repository, branch: this.branch, message: this.message, path: this.path }
+        if (action === 'write') Object.assign(params, { version: this.version, code: this.code })
+        const data = await this.request(params)
+        if (action === 'list') {
+          Object.assign(this, data)
+          this.allowed = true
+        } else if (action === 'authorize' || action === 'poll') {
+          if (data.connected) {
+            this.connected = true
+            this.device = ''
+          } else if (this.visible) {
+            this.device = data.code || this.device
+            this.schedulePoll(data.interval)
+          }
+        } else if (action === 'disconnect') {
+          this.connected = false
+        } else if (action === 'read' || action === 'revision') {
+          this.preview = data
+          this.version = data.version || ''
+        } else {
+          this.clearPreview()
+          if (action === 'clone' || action === 'init') {
+            this.name = name
+            this.projects.push(name)
+          }
+          if (action === 'commit') this.message = ''
+          if (action === 'write') this.version = data.version
+          this.status = data.changes !== undefined ? data : await this.request({ action: 'status', name })
+          this.output = data.output || ''
+          if (action !== 'status' && !this.output) this.$message.success(this.$t('done'))
+        }
+      } catch (err) {
+        if (action === 'poll') this.device = ''
+        this.error = this.$te(err.message) ? this.$t(err.message) : (err.message === 'operation_failed' || err instanceof TypeError ? this.$t('failed') : err.message)
+      } finally {
+        this.busy = false
+      }
+    },
+    schedulePoll (seconds) {
+      clearTimeout(this.pollTimer)
+      this.pollTimer = setTimeout(() => this.busy ? this.schedulePoll(1) : this.run('poll'), seconds * 1000)
+    },
+    async start () {
+      this.terminal = true
+      await this.$nextTick()
+      if (!this.$refs.shell || !this.terminal) return
+      const term = new Terminal({ cursorBlink: true, fontSize: 13, scrollback: 3000 })
+      const fit = new FitAddon()
+      term.loadAddon(fit)
+      term.open(this.$refs.shell)
+      this.term = term
+      const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + api + 'terminal/' + this.name)
+      this.socket = ws
+      ws.binaryType = 'arraybuffer'
+      ws.onopen = () => {
+        ws.send('Bearer ' + this.$store.getters.token)
+        let dimensions
+        this.observer = new ResizeObserver(() => {
+          fit.fit()
+          const next = JSON.stringify([term.rows, term.cols])
+          if (ws.readyState === 1 && dimensions !== next) ws.send(next)
+          dimensions = next
+        })
+        this.observer.observe(this.$refs.shell)
+        term.focus()
+      }
+      ws.onmessage = event => term.write(new Uint8Array(event.data))
+      ws.onclose = () => term.writeln('\r\n' + this.$t('closed'))
+      term.onData(text => { if (ws.readyState === 1) ws.send(new TextEncoder().encode(text)) })
+    },
+    stop () {
+      if (this.observer) this.observer.disconnect()
+      if (this.socket) {
+        this.socket.onopen = this.socket.onmessage = this.socket.onclose = null
+        this.socket.close()
+      }
+      if (this.term) this.term.dispose()
+      this.socket = this.term = null
+      this.terminal = false
+    }
+  }
+}
+</script>
+
+<style scoped>
+.projects { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.line > .ant-input, .line > .ant-select { flex: 1 1 180px; min-width: 0; }
+pre, .console { padding: 12px; border-radius: 6px; background: #121923; color: #e2e9f2; }
+pre { margin: 0; overflow: auto; max-height: 260px; }
+.changes { max-height: 115px; }
+.console { min-height: 0; max-height: 320px; height: 320px; overflow: hidden; padding: 0; }
+code { overflow-wrap: anywhere; }
+p, small { margin: 0; opacity: 0.76; }
+</style>
