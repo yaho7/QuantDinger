@@ -66,20 +66,21 @@ index 67ab96a..d836724 100644
    '@xtuc/ieee754@1.2.0': {}
 
 diff --git a/src/views/strategy-ide/index.vue b/src/views/strategy-ide/index.vue
-index 2ee926e..292af11 100644
+index 2ee926e..6a6cb69 100644
 --- a/src/views/strategy-ide/index.vue
 +++ b/src/views/strategy-ide/index.vue
-@@ -59,4 +59,9 @@
+@@ -59,4 +59,10 @@
              <div class="ide-toolbar">
                <div class="toolbar-left">
 +                <project-workspace
 +                  v-if="!scriptCodeHidden && $store.getters.roles.some(role => role.id === 'admin')"
 +                  :code="scriptCode"
++                  :dark="isDarkTheme"
 +                  @import="scriptCode = $event"
 +                />
                  <div class="strategy-workspace-switcher">
                    <a-radio-group
-@@ -782,4 +787,5 @@ export default {
+@@ -782,4 +788,5 @@ export default {
    name: 'StrategyIde',
    components: {
 +    ProjectWorkspace: () => import('@/workspace/ProjectWorkspace.vue'),

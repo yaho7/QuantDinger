@@ -1,7 +1,13 @@
 <template>
   <span v-if="allowed">
     <a-button icon="folder-open" @click="open">{{ $t('title') }}</a-button>
-    <a-drawer :visible="visible" :title="$t('title')" width="min(820px, 100vw)" :keyboard="!terminal" @close="close">
+    <a-drawer
+      :wrap-class-name="dark ? 'qd-project-dark' : ''"
+      :visible="visible"
+      :title="$t('title')"
+      width="min(820px, 100vw)"
+      :keyboard="!terminal"
+      @close="close">
       <div class="projects">
         <p>{{ $t('intro') }}</p>
         <div class="line">
@@ -87,7 +93,7 @@ import '@xterm/xterm/css/xterm.css'
 const api = '/api/workspaces/v1/'
 export default {
   i18n: { messages, fallbackLocale: 'en-US' },
-  props: { code: { type: String, default: '' } },
+  props: { dark: Boolean, code: { type: String, default: '' } },
   data () {
     return {
       visible: false,
@@ -113,8 +119,10 @@ version: ''
   },
   mounted () { this.run('list') },
   beforeDestroy () { this.close() },
+  deactivated () { this.close() },
   methods: {
     open () {
+      this.clearPreview()
       this.visible = true
       this.run(this.name ? 'status' : 'list')
     },
@@ -190,6 +198,7 @@ version: ''
         }
       } catch (err) {
         if (action === 'poll') this.device = ''
+        if (action === 'read' || action === 'revision') this.clearPreview()
         this.error = this.$te(err.message) ? this.$t(err.message) : (err.message === 'operation_failed' || err instanceof TypeError ? this.$t('failed') : err.message)
       } finally {
         this.busy = false
@@ -251,4 +260,33 @@ pre { margin: 0; overflow: auto; max-height: 260px; }
 .console { min-height: 0; max-height: 320px; height: 320px; overflow: hidden; padding: 0; }
 code { overflow-wrap: anywhere; }
 p, small { margin: 0; opacity: 0.76; }
+</style>
+
+<style>
+.qd-project-dark .ant-drawer-content,
+.qd-project-dark .ant-drawer-header {
+  background: #141414;
+  border-color: #303030;
+}
+.qd-project-dark .ant-drawer-title,
+.qd-project-dark .ant-drawer-close,
+.qd-project-dark .projects {
+  color: #e0e0e0;
+}
+.qd-project-dark .projects .ant-btn:not(.ant-btn-primary) {
+  background: #202020;
+  border-color: #373737;
+  color: #dedede;
+}
+.qd-project-dark .projects .ant-btn:not(:disabled):hover {
+  border-color: #1890ff;
+  color: #69b9ff;
+}
+.qd-project-dark .projects .ant-btn:disabled {
+  color: #878787;
+  background: #191919;
+}
+.qd-project-dark .projects .ant-input::placeholder {
+  color: #929292;
+}
 </style>
