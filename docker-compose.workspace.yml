@@ -1,0 +1,44 @@
+# Layer over docker-compose.yml via scripts/workspace.py.
+services:
+  workspace:
+    build: ./extensions/workspace/service
+    image: quantdinger-workspace:local
+    init: true
+    restart: unless-stopped
+    environment:
+      WORKSPACE_ADMIN_ID: ${WORKSPACE_ADMIN_ID:-1}
+      WORKSPACE_GITHUB_CLIENT_ID: ${WORKSPACE_GITHUB_CLIENT_ID:-}
+    networks: [workspace-network]
+    volumes:
+      - workspace-projects:/projects
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    pids_limit: 256
+    mem_limit: ${WORKSPACE_MEMORY:-1536m}
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8091), 3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  frontend:
+    image: quantdinger-workspace-web:local
+    pull_policy: build
+    build:
+      context: ${QD_WORKSPACE_WEB:-./extensions/workspace/web}
+      dockerfile: Dockerfile
+      args:
+        NODE_IMAGE: ${FRONTEND_NODE_IMAGE:-node:22-alpine}
+        NGINX_IMAGE: ${FRONTEND_NGINX_IMAGE:-nginx:1.30-alpine}
+    networks: [workspace-network, quantdinger-network]
+    depends_on:
+      workspace:
+        condition: service_healthy
+networks:
+  workspace-network:
+volumes:
+  workspace-projects:
