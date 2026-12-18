@@ -32,15 +32,33 @@ def prepare(dest, source, revision):
     print(f"Vue {revision} + workspace patch OK", flush=True)
 
 
+def deploy():
+    """Pull the exact three images published for this checkout before replacing containers."""
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    registry = os.environ.get("QD_WORKSPACE_REGISTRY", "ghcr.io/yaho7").rstrip("/")
+    tag = f"sha-{revision}"
+    env = dict(os.environ, QD_WORKSPACE_REGISTRY=registry, QD_WORKSPACE_TAG=tag,
+               BACKEND_IMAGE=f"{registry}/quantdinger-backend", BACKEND_TAG=tag)
+    compose = ["docker", "compose", "-f", "docker-compose.ghcr.yml",
+               "-f", "docker-compose.workspace.yml", "-f", "docker-compose.workspace.ghcr.yml"]
+    run(sys.executable, "scripts/bootstrap_env.py")
+    run(*compose, "config", "--quiet", env=env)
+    run(*compose, "pull", env=env)
+    run(*compose, "up", "-d", "--no-build", "--pull", "never", env=env)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", nargs="?", default="up", choices=["up", "check", "build", "stop"])
+    parser.add_argument("action", nargs="?", default="up", choices=["up", "check", "build", "deploy", "stop"])
     parser.add_argument("--vue-source", default=VUE, help="Local Git mirror or upstream clone URL")
     parser.add_argument("--check-vue", help="Trial revision for check only")
     parser.add_argument("--check-upstream", action="store_true", help="Trial backend merge in a temporary repository")
     args = parser.parse_args()
     if args.action != "check" and (args.check_vue or args.check_upstream):
         parser.error("Trial revisions are only supported with check")
+    if args.action == "deploy":
+        deploy()
+        return
     if args.action == "stop":
         run(*COMPOSE, "stop")
         return

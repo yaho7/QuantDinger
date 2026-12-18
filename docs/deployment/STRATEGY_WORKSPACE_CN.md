@@ -10,6 +10,12 @@ python3 scripts/workspace.py
 
 旧版单用户模式缺少初始密码状态，工作区会拒绝访问。仅限指定的已登录管理员使用，默认用户 ID 为 1。可在根目录 `.env` 设置 `WORKSPACE_ADMIN_ID` 后重跑命令。在策略编辑器打开「项目工作区」。使用 HTTPS 或本机回环地址，切勿把终端开放给不受信任的用户。
 
+## 使用 Actions 预构建镜像
+
+推送到 `main` 或从该分支手动运行 **Package QuantDinger for deployment** 将发布 Linux amd64 和 arm64 镜像。等发布成功后，在部署机检出同一提交，执行 `python3 scripts/workspace.py deploy`。脚本从 `ghcr.io/yaho7` 拉取该提交的后端、定制 Web 和工作区镜像，全部拉取成功后才更新容器。移动端仍使用原配置。私有镜像需要先在部署机登录 GHCR。其他仓库可通过进程环境变量 `QD_WORKSPACE_REGISTRY` 指定自己的仓库前缀。
+
+部署需要支持 `!reset` 的 Docker Compose。首次部署后，升级时仍使用 `deploy`。Actions 不直接连接服务器。升级前请备份数据库、配置与工作区卷并安排维护时间。
+
 ## GitHub 私库
 
 1. 在 GitHub 创建 GitHub App，开启 [Device Flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)，只授予 Contents 只读权限，安装到需要读取的仓库。

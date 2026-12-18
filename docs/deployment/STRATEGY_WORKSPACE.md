@@ -10,6 +10,12 @@ The launcher fetches the official QuantDinger-Vue commit pinned by `extensions/w
 
 Only the designated signed-in administrator (default user ID 1) can use the workspace. To select a different admin set `WORKSPACE_ADMIN_ID` in the root `.env` and rerun the launcher. Open **Project workspace** in the strategy editor. Use HTTPS or loopback and grant terminal access only to trusted operators. Legacy single-user mode lacks the required initial-password status.
 
+## Deploy prebuilt images from Actions
+
+Push to `main` or manually run **Package QuantDinger for deployment** on that branch to publish Linux amd64 and arm64 images. After publication succeeds, check out the same commit on the deployment host and run `python3 scripts/workspace.py deploy`. The launcher pulls the backend, customized Web and workspace images for that commit from `ghcr.io/yaho7` before updating containers. Mobile keeps its existing configuration. Sign in to GHCR first for private images. Forks can set the process environment variable `QD_WORKSPACE_REGISTRY` to their own registry prefix.
+
+Use a Compose version supporting `!reset` and keep using `deploy` for upgrades. Actions has no direct server access. Back up the database, configuration and workspace volume and schedule downtime before upgrading.
+
 ## Private GitHub repositories
 
 1. Create a GitHub App with [device flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) enabled and read-only Contents access. Install it on selected repositories.

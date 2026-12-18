@@ -1,0 +1,10 @@
+# Last overlay for docker-compose.ghcr.yml + docker-compose.workspace.yml.
+services:
+  frontend:
+    build: !reset null
+    pull_policy: always
+    image: ${QD_WORKSPACE_REGISTRY:?}/quantdinger-frontend:${QD_WORKSPACE_TAG:?}
+  workspace:
+    build: !reset null
+    pull_policy: always
+    image: ${QD_WORKSPACE_REGISTRY:?}/quantdinger-workspace:${QD_WORKSPACE_TAG:?}
