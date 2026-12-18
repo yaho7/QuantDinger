@@ -303,6 +303,12 @@ class TradingExecutor:
         strategy = self._load_strategy(int(strategy_id))
         if not strategy:
             raise RuntimeError("strategyV2.strategyNotFound")
+        from app.services.open_python import is_open_python_strategy, require_open_python_authorized
+
+        if is_open_python_strategy(strategy):
+            require_open_python_authorized(int(strategy.get("user_id") or 0))
+            if self.external_bar_triggers:
+                raise RuntimeError("openPython.tradingWorkerRequired")
         execution_mode = str(strategy.get("execution_mode") or "signal").strip().lower()
         if execution_mode != "live":
             return
@@ -798,10 +804,20 @@ class TradingExecutor:
             strategy = self._load_strategy(strategy_id)
             if not strategy:
                 raise RuntimeError("strategyV2.strategyNotFound")
+            trading_config = _json_object(strategy.get("trading_config"))
+            from app.services.open_python import is_open_python_strategy
+
+            if is_open_python_strategy(strategy, trading_config):
+                exit_reason = yield from self._run_open_python_loop(
+                    strategy_id=strategy_id,
+                    strategy=strategy,
+                    trading_config=trading_config,
+                    stop_event=stop_event,
+                )
+                return
             source_version_id, code = self._load_source(strategy)
             program = inspect_strategy_v2(code)
             user_id = int(strategy.get("user_id") or 0)
-            trading_config = _json_object(strategy.get("trading_config"))
             exchange_config = _json_object(strategy.get("exchange_config"))
             execution_mode = str(strategy.get("execution_mode") or "signal").strip().lower()
             if execution_mode not in {"signal", "live"}:
@@ -1910,6 +1926,142 @@ class TradingExecutor:
                     self._runtime_fencing_tokens.pop(strategy_id, None)
                     self._bar_event_pending.pop(strategy_id, None)
 
+    def _run_open_python_loop(
+        self,
+        *,
+        strategy_id: int,
+        strategy: Dict[str, Any],
+        trading_config: Dict[str, Any],
+        stop_event: threading.Event,
+    ):
+        """Supervise an authorized Open Python strategy process via the authenticated RPC bridge."""
+        from app.services.open_python import require_open_python_authorized
+        from app.services.open_python.bridge import OpenPythonBridgeServer
+        from app.services.open_python.supervisor import OpenPythonSupervisor
+
+        user_id = int(strategy.get("user_id") or 0)
+        require_open_python_authorized(user_id)
+        if self.external_bar_triggers:
+            raise RuntimeError("openPython.tradingWorkerRequired")
+        fence = self.runtime_fencing_token(strategy_id)
+
+        def owns_run(sid: int) -> bool:
+            return self.runtime_fencing_token(sid) == fence and (not self.runtime_guard or self.runtime_guard(sid))
+
+        if stop_event.is_set() or not owns_run(strategy_id):
+            return "strategyRuntime.leaseLost"
+
+        execution_mode = str(strategy.get("execution_mode") or "signal").strip().lower()
+        if execution_mode not in {"signal", "live"}:
+            raise RuntimeError("strategyV2.invalidExecutionMode")
+
+        exchange_config = _json_object(strategy.get("exchange_config"))
+        if execution_mode == "live":
+            from app.services.exchange_execution import resolve_exchange_config
+
+            credential_ref = exchange_config.get("credential_id") or exchange_config.get("credentials_id")
+            exchange_config = resolve_exchange_config(exchange_config, user_id=user_id)
+            if not credential_ref or not str(exchange_config.get("exchange_id") or "").strip():
+                raise RuntimeError("strategyV2.credentialRequired")
+
+        initial_capital = float(
+            strategy.get("initial_capital") or trading_config.get("initial_capital") or 0
+        )
+        if initial_capital <= 0:
+            raise RuntimeError("strategyV2.invalidInitialCapital")
+
+        open_cfg = trading_config.get("open_python") if isinstance(trading_config.get("open_python"), dict) else {}
+        project_path_raw = str(open_cfg.get("project_path") or "").strip()
+        source_version_id, code = self._load_source(strategy)
+
+        account_exchange = str(
+            exchange_config.get("exchange_id") or exchange_config.get("exchangeId") or ""
+        ).strip().lower()
+        default_market = str(strategy.get("market_category") or "USStock").strip()
+        if default_market == "Mixed":
+            manifest = _json_object(trading_config.get("strategy_manifest"))
+            markets = manifest.get("markets") or []
+            default_market = str(markets[0]) if markets else "USStock"
+        primary_symbol = str(strategy.get("symbol") or trading_config.get("symbol") or "DYNAMIC")
+        market_type = str(strategy.get("market_type") or trading_config.get("market_type") or "spot").lower()
+
+        runtime_run = ensure_strategy_run(
+            strategy_id=strategy_id,
+            user_id=user_id,
+            code=code or project_path_raw,
+            parameter_snapshot=trading_config,
+            source_version_id=str(source_version_id),
+            exchange_id=account_exchange,
+            credential_id=int(exchange_config.get("credential_id") or 0),
+            symbol=primary_symbol,
+            market_type=market_type,
+            position_mode=str(trading_config.get("position_mode") or ""),
+            runtime_epoch=max(1, int(strategy.get("desired_runtime_epoch") or 1)),
+        )
+        run_id = int(runtime_run.strategy_run_id or 0)
+        if run_id <= 0 or runtime_run.runtime_epoch != int(strategy.get("desired_runtime_epoch") or 1):
+            raise RuntimeError("strategyRuntime.runUnavailable")
+        primary = {
+            "symbol": primary_symbol,
+            "market": default_market,
+            "market_type": market_type,
+            "exchange_id": account_exchange,
+        }
+        state_store = RuntimeStateStore(
+            strategy_id=strategy_id,
+            strategy_run_id=run_id,
+            state_key="open_python_state",
+        )
+        exit_reason = "strategy stopped"
+        try:
+            def _emit_heartbeat(metrics: Optional[Dict[str, Any]] = None) -> None:
+                del metrics
+                if not owns_run(strategy_id):
+                    raise RuntimeError("strategyRuntime.leaseLost")
+                require_open_python_authorized(user_id)
+                self._heartbeat(strategy_id, run_id, primary, {}, 0)
+
+            _emit_heartbeat()
+            bridge = OpenPythonBridgeServer(
+                executor=self,
+                strategy=strategy,
+                strategy_id=strategy_id,
+                strategy_run_id=run_id,
+                user_id=user_id,
+                execution_mode=execution_mode,
+                trading_config=trading_config,
+                exchange_config=exchange_config,
+                notification_config=_json_object(strategy.get("notification_config")),
+                initial_capital=initial_capital,
+                stop_event=stop_event,
+                default_market=default_market,
+                state_store=state_store,
+                on_heartbeat=_emit_heartbeat,
+            )
+            supervisor = OpenPythonSupervisor(
+                bridge=bridge,
+                code=code,
+                trading_config=trading_config,
+                stop_event=stop_event,
+                runtime_guard=owns_run,
+                on_heartbeat=_emit_heartbeat,
+            )
+            exit_reason = yield from supervisor.run_generator()
+            if not stop_event.is_set() and owns_run(strategy_id):
+                self._last_exit_reason[strategy_id] = exit_reason
+                self._mark_stopped(strategy_id, expected_epoch=runtime_run.runtime_epoch)
+            return exit_reason
+        except Exception as exc:
+            exit_reason = str(exc)
+            raise
+        finally:
+            self.order_gateway.clear_signal_state(run_id)
+            with self.lock:
+                preserve_run = strategy_id in self._runtime_handoff_ids
+            if not preserve_run and owns_run(strategy_id):
+                state_store.flush()
+                finish_strategy_run(run_id, reason=exit_reason)
+
     def _execute_strategy_v2_intent(
         self,
         *,
@@ -2185,6 +2337,9 @@ class TradingExecutor:
                 f"limit={budget['limit']:.4f}, reason={budget['reason']}",
             )
             return False
+        fence = self.runtime_fencing_token(strategy_id)
+        if values.get("expected_fencing_token", fence) != fence:
+            return False
         request = LiveOrderRequest(
             strategy_id=strategy_id,
             strategy_run_id=int(values.get("strategy_run_id") or 0),
@@ -2228,7 +2383,7 @@ class TradingExecutor:
                 )
                 if ai_decision_filter else None
             ),
-            runtime_fencing_token=self.runtime_fencing_token(strategy_id),
+            runtime_fencing_token=fence,
             sizing={
                 "initial_capital": initial_capital,
                 "entry_pct": entry_pct,
@@ -2245,6 +2400,11 @@ class TradingExecutor:
                 **(
                     {"current_equity": strategy_equity}
                     if values.get("strategy_equity") is not None
+                    else {}
+                ),
+                **(
+                    dict(values.get("sizing") or {})
+                    if isinstance(values.get("sizing"), dict)
                     else {}
                 ),
             },
@@ -3219,6 +3379,14 @@ class TradingExecutor:
         if not source or int(source.get("source_id") or 0) != source_id:
             raise RuntimeError("strategyV2.sourceVersionNotFound")
         code = str((source or {}).get("code") or "").strip()
+        from app.services.open_python import is_open_python_strategy, is_open_python_source
+
+        if is_open_python_strategy(strategy, trading_config):
+            if not is_open_python_source(source):
+                raise RuntimeError("openPython.sourceRequired")
+            if not code and not _json_object(trading_config.get("open_python")).get("project_path"):
+                raise RuntimeError("openPython.sourceOrProjectRequired")
+            return source_version_id, code
         if not code:
             raise RuntimeError("strategyV2.codeRequired")
         from app.services.strategy_runtime.bot_type import resolve_bot_type

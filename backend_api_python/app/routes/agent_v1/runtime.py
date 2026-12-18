@@ -159,6 +159,13 @@ def start_strategy(strategy_id: int):
     manifest = (row.get("trading_config") or {}).get("strategy_manifest")
     if row.get("strategy_type") != "StrategyV2" or not isinstance(manifest, dict) or not manifest.get("markets"):
         return error(409, "Save a Strategy V2 deployment before starting", http=409)
+    from app.services.open_python import OpenPythonPolicyError, is_open_python_strategy, require_open_python_authorized
+
+    if is_open_python_strategy(row):
+        try:
+            require_open_python_authorized(int(user_id))
+        except OpenPythonPolicyError as exc:
+            return error(403, str(exc), http=403)
     denied = manifest_error(manifest)
     if denied:
         return denied

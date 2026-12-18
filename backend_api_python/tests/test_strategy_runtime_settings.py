@@ -15,6 +15,14 @@ def test_strategy_runtime_settings_are_exposed_and_restart_scoped():
     items = CONFIG_SCHEMA["strategy_runtime"]["items"]
     keys = {item["key"] for item in items}
 
+    open_keys = {
+        "OPEN_PYTHON_STRATEGIES_ENABLED", "OPEN_PYTHON_PROJECTS_ROOT",
+        "OPEN_PYTHON_DATA_ROOT", "OPEN_PYTHON_ALLOWED_PYTHON_ROOTS",
+    }
+    assert open_keys <= keys
+    assert open_keys.isdisjoint(RESTART_REQUIRED_SETTINGS)
+    assert open_keys - {"OPEN_PYTHON_STRATEGIES_ENABLED"} <= ADVANCED_KEYS
+    keys -= open_keys
     assert keys == {
         "AGENT_JOBS_MAX_WORKERS",
         "STRATEGY_MAX_ACTIVE",

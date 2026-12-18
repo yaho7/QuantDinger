@@ -4,6 +4,7 @@ from flask import g, jsonify, request
 
 from app.routes.strategy_blueprint import strategy_blp
 from app.services.backtest_limits import backtest_range_policy_metadata
+from app.services.open_python import OpenPythonPolicyError, is_open_python_source
 from app.services.script_source import get_script_source_service
 from app.services.strategy_v2 import (
     StrategyBacktestRepository,
@@ -23,10 +24,27 @@ def _source_payload() -> dict:
 
 
 def _attach_v2_manifest(payload: dict) -> dict:
+    from app.services.open_python import (
+        OPEN_PYTHON_RUNTIME_MODE,
+        inspect_open_python_source,
+        is_open_python_source,
+        require_open_python_authorized,
+    )
+
     code = str(payload.get("code") or "").strip()
+    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    if is_open_python_source(payload, metadata):
+        require_open_python_authorized(int(getattr(g, "user_id", 0) or 0), role_hint=getattr(g, "user_role", None))
+        inspected = inspect_open_python_source(code, metadata=metadata)
+        merged_meta = dict(metadata)
+        merged_meta["runtime_mode"] = OPEN_PYTHON_RUNTIME_MODE
+        merged_meta["strategy_manifest"] = inspected["manifest"]
+        merged_meta["code_hash"] = inspected["code_hash"]
+        payload["metadata"] = merged_meta
+        payload["asset_type"] = "open_python"
+        return payload
     if not code:
         return payload
-    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
     payload["metadata"], manifest = canonical_source_metadata(code, metadata)
     payload["asset_type"] = (
         "portfolio_strategy"
@@ -149,11 +167,15 @@ def create_script_source():
     try:
         payload = _attach_v2_manifest(_source_payload())
         payload["user_id"] = g.user_id
-        if not str(payload.get("code") or "").strip():
+        has_project = bool((payload.get("metadata") or {}).get("project_path") or (payload.get("metadata") or {}).get("projectPath"))
+        if not str(payload.get("code") or "").strip() and not has_project:
             return jsonify({"code": 0, "msg": "script code is required", "data": None}), 400
         source_id = get_script_source_service().create_source(payload)
         item = _mask_hidden_source(get_script_source_service().get_source(source_id, user_id=g.user_id))
         return jsonify({"code": 1, "msg": "success", "data": item})
+    except OpenPythonPolicyError as exc:
+        status = 403 if str(exc) in {"openPython.adminRequired", "openPython.disabled"} else 400
+        return jsonify({"code": 0, "msg": str(exc), "data": None}), status
     except Exception as exc:
         logger.error("create_script_source failed: %s", exc)
         return jsonify({"code": 0, "msg": str(exc), "data": None}), 500
@@ -164,7 +186,13 @@ def create_script_source():
 def update_script_source():
     try:
         source_id = int(request.args.get("id") or 0)
-        payload = _attach_v2_manifest(_source_payload())
+        payload = _source_payload()
+        existing = get_script_source_service().get_source(source_id, user_id=g.user_id) if source_id else None
+        if is_open_python_source(existing):
+            payload.setdefault("code", existing.get("code"))
+            payload.setdefault("metadata", existing.get("metadata"))
+            payload["asset_type"] = "open_python"
+        payload = _attach_v2_manifest(payload)
         if not source_id:
             return jsonify({"code": 0, "msg": "source id is required", "data": None}), 400
         ok = get_script_source_service().update_source(source_id, g.user_id, payload)
@@ -172,6 +200,9 @@ def update_script_source():
             return jsonify({"code": 0, "msg": "script source not found", "data": None}), 404
         item = _mask_hidden_source(get_script_source_service().get_source(source_id, user_id=g.user_id))
         return jsonify({"code": 1, "msg": "success", "data": item})
+    except OpenPythonPolicyError as exc:
+        status = 403 if str(exc) in {"openPython.adminRequired", "openPython.disabled"} else 400
+        return jsonify({"code": 0, "msg": str(exc), "data": None}), status
     except Exception as exc:
         logger.error("update_script_source failed: %s", exc)
         return jsonify({"code": 0, "msg": str(exc), "data": None}), 500
@@ -184,9 +215,24 @@ def compile_script_source_v2():
         payload = _source_payload()
         code = str(payload.get("code") or "").strip()
         source_id = int(payload.get("sourceId") or 0)
+        source = None
         if not code and source_id:
             source = get_script_source_service().get_source(source_id, user_id=g.user_id)
             code = str((source or {}).get("code") or "").strip()
+        from app.services.open_python import (
+            inspect_open_python_source,
+            is_open_python_source,
+            require_open_python_authorized,
+        )
+        metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+        if is_open_python_source(payload, metadata) or is_open_python_source(source, metadata):
+            require_open_python_authorized(int(getattr(g, "user_id", 0) or 0), role_hint=getattr(g, "user_role", None))
+            inspected = inspect_open_python_source(code, metadata={**((source or {}).get("metadata") or {}), **metadata})
+            return jsonify({
+                "code": 1,
+                "msg": "success",
+                "data": {"manifest": inspected["manifest"], "paramSchema": inspected["param_schema"], "runtimeMode": "open_python"},
+            })
         if not code:
             return jsonify({"code": 0, "msg": "strategyV2.codeRequired", "data": None}), 400
         compiled_manifest = inspect_strategy_v2(code).manifest
@@ -210,6 +256,9 @@ def compile_script_source_v2():
             "msg": "success",
             "data": {"manifest": manifest, "backtestRangePolicy": range_policy},
         })
+    except OpenPythonPolicyError as exc:
+        status = 403 if str(exc) in {"openPython.adminRequired", "openPython.disabled"} else 400
+        return jsonify({"code": 0, "msg": str(exc), "data": None}), status
     except ValueError as exc:
         return jsonify({"code": 0, "msg": str(exc), "data": None}), 400
     except Exception as exc:
@@ -290,6 +339,9 @@ def restore_script_source_version():
         if not item:
             return jsonify({"code": 0, "msg": "version not found", "data": None}), 404
         return jsonify({"code": 1, "msg": "success", "data": _mask_hidden_source(item)})
+    except OpenPythonPolicyError as exc:
+        status = 403 if str(exc) in {"openPython.adminRequired", "openPython.disabled"} else 400
+        return jsonify({"code": 0, "msg": str(exc), "data": None}), status
     except Exception as exc:
         logger.error("restore_script_source_version failed: %s", exc)
         return jsonify({"code": 0, "msg": str(exc), "data": None}), 500

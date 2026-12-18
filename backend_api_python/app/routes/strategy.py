@@ -258,6 +258,13 @@ def start_strategy(strategy_id: int):
         return _error("strategyV2.liveTradingDisabled", 403)
     if row.get("execution_mode") == "live" and row.get("market_category") == "Futures":
         return _error("strategyV2.liveMarketUnsupported", 400)
+    from app.services.open_python import is_open_python_strategy, require_open_python_authorized, OpenPythonPolicyError
+
+    if is_open_python_strategy(row):
+        try:
+            require_open_python_authorized(int(g.user_id))
+        except OpenPythonPolicyError as exc:
+            return _error(str(exc), 403)
     result = dispatch_strategy_start(
         strategy_id, int(g.user_id), service=get_strategy_service(), executor_factory=get_trading_executor,
     )
@@ -331,7 +338,26 @@ def test_exchange_connection():
 @strategy_blp.route("/strategies/verify", methods=["POST"])
 @login_required
 def verify_strategy():
-    code = str((request.get_json() or {}).get("code") or "").strip()
+    body = request.get_json() or {}
+    code = str(body.get("code") or "").strip()
+    from app.services.open_python import (
+        inspect_open_python_source,
+        is_open_python_source,
+        require_open_python_authorized,
+    )
+    metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    if is_open_python_source(body, metadata):
+        try:
+            require_open_python_authorized(int(getattr(g, "user_id", 0) or 0), role_hint=getattr(g, "user_role", None))
+            inspected = inspect_open_python_source(code, metadata=metadata)
+            return _ok({
+                "valid": True,
+                "runtime_mode": "open_python",
+                "manifest": inspected["manifest"],
+                "param_schema": inspected["param_schema"],
+            })
+        except Exception as exc:
+            return _error("openPython.contractInvalid", data={"valid": False, "error": public_strategy_error(exc)})
     if not code:
         return _error("strategyV2.codeRequired")
     try:

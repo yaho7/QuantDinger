@@ -50,6 +50,37 @@ SCHEMA = {
         'order': 3.25,
         'items': [
             {
+                'key': 'OPEN_PYTHON_STRATEGIES_ENABLED',
+                'label': 'Open Python Strategies (Admin Only)',
+                'type': 'boolean',
+                'default': 'False',
+                'description': 'Allow active administrators to run trusted Open Python strategies (autonomous loop, third-party packages, external feeds, project directories) while keeping all orders inside QuantDinger unified risk and execution.'
+            },
+            {
+                'key': 'OPEN_PYTHON_PROJECTS_ROOT',
+                'label': 'Open Python Projects Root',
+                'type': 'text',
+                'default': '',
+                'required': False,
+                'description': 'Optional allowlisted root directory for external Python project strategies. Prevents path traversal outside this folder.'
+            },
+            {
+                'key': 'OPEN_PYTHON_DATA_ROOT',
+                'label': 'Open Python Data Root',
+                'type': 'text',
+                'default': '',
+                'required': False,
+                'description': 'Optional root directory for per-strategy persistent files (ctx.data_dir). Leave empty to use backend_api_python/data/open_python_strategies.'
+            },
+            {
+                'key': 'OPEN_PYTHON_ALLOWED_PYTHON_ROOTS',
+                'label': 'Open Python Allowed Interpreter Roots',
+                'type': 'text',
+                'default': '',
+                'required': False,
+                'description': 'Optional path-separator-delimited allowlist of virtualenv roots permitted for custom python_executable overrides.'
+            },
+            {
                 'key': 'AGENT_JOBS_MAX_WORKERS',
                 'label': 'settings.field.AGENT_JOBS_MAX_WORKERS',
                 'type': 'number',

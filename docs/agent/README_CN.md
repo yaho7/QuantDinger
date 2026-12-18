@@ -11,6 +11,8 @@
 3. [Cursor MCP 配置示例](cursor-mcp.example.json)：使用可替换地址与 Token 占位符的最小配置。
 4. [Agent OpenAPI](agent-openapi.json)：查看 `/api/agent/v1` 的机器可读契约。
 5. [API 约定](../architecture/API_CONVENTIONS.md)（英文）：理解响应、认证和接口分层。
+6. [开放式 Python 策略指南](../trading/OPEN_PYTHON_STRATEGIES_CN.md)：在管理员设置中一键启用 Open Python，并通过 Agent Gateway 或 Web API 创建、部署、运行自定义 Python 策略。
+7. [Schwab 行情适配指南](../trading/SCHWAB_MARKET_DATA_CN.md)：在管理员设置中配置 Charles Schwab 行情供应商与 OAuth2 授权（与 Alpaca 等交易券商解耦）。
 
 完整功能清单见 [MCP 中文 README](../../mcp_server/README_CN.md)：80 个工具、Scope、计费、因子研究、策略进化、结果分页与功能边界。
 

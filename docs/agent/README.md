@@ -8,6 +8,8 @@ This folder holds **agent-facing** material for coding assistants (Cursor, Claud
 | [MCP_SETUP.md](MCP_SETUP.md) | Wire Cursor / Claude Code / Codex / remote agents to a QuantDinger backend via the `quantdinger-mcp` MCP server (local stdio + remote HTTP) |
 | [MCP package README](../../mcp_server/README.md) | Complete 80-tool inventory, scopes, billing, factor research, strategy evolution, result pagination and capability boundaries |
 | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) | Operator + integrator walkthrough: issue a token, call the Gateway, run paper trades |
+| [Open Python Strategies](../trading/OPEN_PYTHON_STRATEGIES.md) | Admin-enabled Open Python runtime: Settings activation, Agent Gateway payloads, pure-stdlib SDK reference |
+| [Schwab Market Data](../trading/SCHWAB_MARKET_DATA.md) | Configure Charles Schwab Market Data in Admin Settings independently of trading brokers (e.g. Schwab + Alpaca) |
 | [cursor-mcp.example.json](cursor-mcp.example.json) | Minimal Cursor MCP configuration with replaceable endpoint and token placeholders |
 | [agent-openapi.json](agent-openapi.json) | Machine-readable contract for `/api/agent/v1` (OpenAPI 3.0) |
 | [../architecture/API_CONVENTIONS.md](../architecture/API_CONVENTIONS.md) | Shared HTTP conventions (envelopes, auth, Public/Internal tiers) |

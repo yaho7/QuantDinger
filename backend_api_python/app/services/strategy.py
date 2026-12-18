@@ -305,6 +305,16 @@ class StrategyService:
                 "equity_stop_loss_pct",
                 existing_config.get("equity_stop_loss_pct", 0),
             ),
+            **(
+                {"runtimeMode": existing_config.get("runtime_mode")}
+                if existing_config.get("runtime_mode")
+                else {}
+            ),
+            **(
+                {"openPython": existing_config.get("open_python")}
+                if isinstance(existing_config.get("open_python"), dict)
+                else {}
+            ),
         }
         merged.update({key: value for key, value in changes.items() if value is not None})
         get_strategy_v2_deployment_service().save(
@@ -539,7 +549,7 @@ class StrategyService:
             "sourceId", "name", "initialCapital", "executionMode", "credentialId",
             "leverageEnabled", "leverage", "params", "notificationChannels",
             "notificationTargets", "directionMode", "positionSide", "aiDecisionFilter",
-            "equityTakeProfitPct", "equityStopLossPct",
+            "equityTakeProfitPct", "equityStopLossPct", "runtimeMode", "openPython",
         }
         unsupported = set(payload) - allowed - {"user_id"}
         if unsupported:

@@ -65,6 +65,12 @@ curl -X POST http://localhost:8888/api/agent/v1/strategies \
 
 完整字段和响应以 [Agent OpenAPI](agent-openapi.json) 为准；MCP 客户端配置见 [MCP 接入指南](MCP_SETUP_CN.md)。
 
+## 6. 开放式 Python 策略与 Schwab 行情（管理员设置启用）
+
+管理员可直接在 **系统设置 → 策略运行时** 开启 `OPEN_PYTHON_STRATEGIES_ENABLED`，在 **系统设置 → 数据源** 选择 `US_STOCK_DATA_PROVIDER=schwab` 并配置 Schwab 应用密钥，无需手动修改 `.env`。
+
+启用后，管理员名下的 Agent Token 可通过 `/api/agent/v1/strategy-sources*` 与 `/api/agent/v1/strategies*` 传入 `"runtimeMode": "open_python"`（或 `"asset_type": "open_python"`）直接完成开放式 Python 策略的校验、保存、部署、启动与日志读取。详见 [开放式 Python 策略指南](../trading/OPEN_PYTHON_STRATEGIES_CN.md) 与 [Schwab 行情适配指南](../trading/SCHWAB_MARKET_DATA_CN.md)。
+
 ## 研究与结果读取
 
 先调用 `GET /capabilities` 获取能力和计费规则。`POST /research/factor-studies` 统一支持单因子、多因子以及可选加权组合，默认研究完整区间。因子研究只产生研究记录，不自动生成策略。自定义表达式应先校验，再保存到当前用户的因子库。

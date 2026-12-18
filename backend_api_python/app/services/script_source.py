@@ -61,7 +61,9 @@ def _source_asset_type(value: Any) -> str:
     normalized = str(value or "script").strip().lower()
     if normalized in {"portfolio", "cross_section", "cross-section"}:
         normalized = "portfolio_strategy"
-    if normalized not in {"script", "portfolio_strategy"}:
+    if normalized in {"open-python", "openpython"}:
+        normalized = "open_python"
+    if normalized not in {"script", "portfolio_strategy", "open_python"}:
         raise ValueError("strategy.invalidAssetType")
     return normalized
 
@@ -440,6 +442,10 @@ class ScriptSourceService:
             template_key = row.get("template_key") or ""
             param_schema = row.get("param_schema") or {}
             metadata = row.get("metadata") or {}
+            from app.services.open_python import is_open_python_source, require_open_python_authorized
+
+            if is_open_python_source(row):
+                require_open_python_authorized(user_id)
             cur.execute(
                 """
                 UPDATE qd_script_sources

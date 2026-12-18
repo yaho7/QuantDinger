@@ -53,6 +53,12 @@ curl -X POST http://localhost:8888/api/agent/v1/strategies \
 
 Update the same canonical fields with `PATCH /api/agent/v1/strategies/{id}`. Starting a deployment is intentionally not part of the W-scope configuration endpoint. Use T for `POST /strategies/{id}/start` and `POST /strategies/{id}/stop`. Read recent logs with `GET /strategies/{id}/logs?limit=50&after_id=0` (R).
 
+## Open Python Strategies & Schwab Market Data (Admin-Enabled)
+
+Administrators can enable **Open Python** strategies (`Settings → Strategy Runtime → OPEN_PYTHON_STRATEGIES_ENABLED`) and **Charles Schwab Market Data** (`Settings → Data Sources → US_STOCK_DATA_PROVIDER=schwab`) directly in Settings without manually editing `.env`.
+
+Once enabled, an **admin-owned** Agent Token can compile, save, deploy, start, and monitor Open Python strategies through the same `/api/agent/v1/strategy-sources*` and `/api/agent/v1/strategies*` endpoints by passing `"runtimeMode": "open_python"` (or `"asset_type": "open_python"`). See [Open Python Strategies](../trading/OPEN_PYTHON_STRATEGIES.md) and [Charles Schwab Market Data](../trading/SCHWAB_MARKET_DATA.md) for complete payloads and SDK usage.
+
 ## Backtests
 
 Backtests accept Strategy API V2 code and run asynchronously:

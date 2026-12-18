@@ -310,6 +310,16 @@
           },
           "accountRisk": {
             "type": "object"
+          },
+          "runtimeMode": {
+            "type": "string",
+            "enum": [
+              "open_python"
+            ],
+            "description": "Opt in to trusted Python execution. Requires an enabled deployment and active administrator ownership."
+          },
+          "openPython": {
+            "$ref": "#/components/schemas/OpenPythonOptions"
           }
         }
       },
@@ -366,6 +376,16 @@
           },
           "accountRisk": {
             "type": "object"
+          },
+          "runtimeMode": {
+            "type": "string",
+            "enum": [
+              "open_python"
+            ],
+            "description": "Opt in to trusted Python execution. Requires an enabled deployment and active administrator ownership."
+          },
+          "openPython": {
+            "$ref": "#/components/schemas/OpenPythonOptions"
           }
         }
       },
@@ -530,7 +550,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Strategy API V2 Python source, max 512 KiB"
+            "description": "Python source (V2 up to 512 KiB or trusted Open Python up to 2 MiB)."
           },
           "template_key": {
             "type": "string"
@@ -540,6 +560,21 @@
           },
           "metadata": {
             "type": "object"
+          },
+          "runtimeMode": {
+            "type": "string",
+            "enum": [
+              "open_python"
+            ],
+            "description": "Opt in to trusted Python execution. Requires an enabled deployment and active administrator ownership."
+          },
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "script",
+              "portfolio_strategy",
+              "open_python"
+            ]
           }
         }
       },
@@ -555,7 +590,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Strategy API V2 Python source, max 512 KiB"
+            "description": "Python source (V2 up to 512 KiB or trusted Open Python up to 2 MiB)."
           },
           "template_key": {
             "type": "string"
@@ -565,6 +600,21 @@
           },
           "metadata": {
             "type": "object"
+          },
+          "runtimeMode": {
+            "type": "string",
+            "enum": [
+              "open_python"
+            ],
+            "description": "Opt in to trusted Python execution. Requires an enabled deployment and active administrator ownership."
+          },
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "script",
+              "portfolio_strategy",
+              "open_python"
+            ]
           }
         }
       },
@@ -688,6 +738,35 @@
             }
           }
         ]
+      },
+      "OpenPythonOptions": {
+        "type": "object",
+        "description": "Trusted project and child process options for active administrators only.",
+        "properties": {
+          "project_path": {
+            "type": "string"
+          },
+          "entrypoint": {
+            "type": "string"
+          },
+          "python_executable": {
+            "type": "string"
+          },
+          "tick_interval_seconds": {
+            "type": "number",
+            "minimum": 0.05
+          },
+          "stop_grace_seconds": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "max_restarts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          }
+        }
       }
     }
   },
@@ -1199,7 +1278,7 @@
     },
     "/api/agent/v1/strategy-sources/compile": {
       "post": {
-        "summary": "Compile Strategy API V2 source and return the canonical manifest without saving",
+        "summary": "Compile Strategy API V2 or administrator-enabled Open Python source without saving",
         "x-scope-class": "W",
         "requestBody": {
           "required": true,
@@ -1213,6 +1292,16 @@
                   },
                   "source_id": {
                     "type": "integer"
+                  },
+                  "runtimeMode": {
+                    "type": "string",
+                    "enum": [
+                      "open_python"
+                    ],
+                    "description": "Opt in to trusted Python execution. Requires an enabled deployment and active administrator ownership."
+                  },
+                  "metadata": {
+                    "type": "object"
                   }
                 }
               }

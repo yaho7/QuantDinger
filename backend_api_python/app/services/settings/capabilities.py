@@ -22,7 +22,12 @@ def get_feature_flags(values: Optional[Mapping[str, str]] = None) -> dict[str, b
         "broker_accounts_enabled": _flag(values, "BROKER_ACCOUNTS_ENABLED", True),
         "live_trading_enabled": _flag(values, "LIVE_TRADING_ENABLED", True),
         "agent_gateway_enabled": _flag(values, "AGENT_GATEWAY_ENABLED", True),
+        "open_python_strategies_enabled": _flag(values, "OPEN_PYTHON_STRATEGIES_ENABLED", False),
     }
+
+
+def is_open_python_strategies_enabled(values: Optional[Mapping[str, str]] = None) -> bool:
+    return get_feature_flags(values)["open_python_strategies_enabled"]
 
 
 def is_marketplace_enabled(values: Optional[Mapping[str, str]] = None) -> bool:

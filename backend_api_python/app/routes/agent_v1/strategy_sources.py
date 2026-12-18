@@ -56,14 +56,38 @@ def _project_source(item: dict | None, *, include_code: bool) -> dict | None:
     return out
 
 
-def _compile_payload(code: str, metadata: Any = None) -> tuple[dict, dict]:
+def _compile_payload(
+    code: str,
+    metadata: Any = None,
+    *,
+    body: dict | None = None,
+    user_id: int = 0,
+) -> tuple[dict, dict, str]:
+    from app.services.open_python import (
+        OPEN_PYTHON_RUNTIME_MODE,
+        inspect_open_python_source,
+        is_open_python_source,
+        require_open_python_authorized,
+    )
+
     source = str(code or "").strip()
+    base_metadata = dict(metadata) if isinstance(metadata, dict) else {}
+    if is_open_python_source(body, base_metadata):
+        require_open_python_authorized(int(user_id or 0))
+        inspected = inspect_open_python_source(source, metadata=base_metadata)
+        merged = {
+            **base_metadata,
+            "runtime_mode": OPEN_PYTHON_RUNTIME_MODE,
+            "strategy_manifest": inspected["manifest"],
+            "code_hash": inspected["code_hash"],
+        }
+        return merged, inspected["manifest"], "open_python"
     if not source:
         raise ValueError("strategyV2.codeRequired")
     assert_strategy_code_size(source)
-    base_metadata = metadata if isinstance(metadata, dict) else {}
     canonical_metadata, manifest = canonical_source_metadata(source, base_metadata)
-    return canonical_metadata, manifest
+    asset_type = "portfolio_strategy" if manifest.get("strategyType") == "portfolio" else "script"
+    return canonical_metadata, manifest, asset_type
 
 
 @agent_v1_bp.route("/strategy-sources/templates", methods=["GET"])
@@ -91,6 +115,7 @@ def compile_strategy_source():
         source_id = int(body.get("source_id") or body.get("sourceId") or 0)
     except (TypeError, ValueError):
         return error(400, "source_id must be an integer")
+    source = None
     if not code and source_id:
         source = get_script_source_service().get_source(source_id, user_id=current_user_id())
         if not source:
@@ -99,6 +124,20 @@ def compile_strategy_source():
             return error(403, "Strategy source code is hidden", http=403)
         code = str(source.get("code") or "").strip()
     try:
+        from app.services.open_python import (
+            inspect_open_python_source,
+            is_open_python_source,
+            require_open_python_authorized,
+        )
+
+        metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+        if is_open_python_source(body, metadata) or is_open_python_source(source, metadata):
+            require_open_python_authorized(current_user_id())
+            inspected = inspect_open_python_source(code, metadata={**((source or {}).get("metadata") or {}), **metadata})
+            return envelope(
+                {"manifest": inspected["manifest"], "param_schema": inspected["param_schema"], "runtime_mode": "open_python"},
+                message="compiled",
+            )
         assert_strategy_code_size(code)
         manifest = inspect_strategy_v2(code).manifest.metadata()
     except ValueError as exc:
@@ -143,13 +182,18 @@ def create_strategy_source():
     if not name:
         return error(400, "Strategy source name is required")
     try:
-        metadata, manifest = _compile_payload(body.get("code"), body.get("metadata"))
+        metadata, manifest, asset_type = _compile_payload(
+            body.get("code"),
+            body.get("metadata"),
+            body=body,
+            user_id=current_user_id(),
+        )
         payload = dict(body)
         payload.update({
             "user_id": current_user_id(),
             "name": name,
             "metadata": metadata,
-            "asset_type": "portfolio_strategy" if manifest.get("strategyType") == "portfolio" else "script",
+            "asset_type": asset_type,
             "visibility": "private",
             "status": "draft",
         })
@@ -177,12 +221,18 @@ def update_strategy_source(source_id: int):
         return error(403, "Hidden marketplace source cannot be edited", http=403)
     code = body.get("code") if body.get("code") is not None else current.get("code")
     try:
-        metadata, manifest = _compile_payload(code, body.get("metadata", current.get("metadata")))
+        merged_body = {**current, **body}
+        metadata, manifest, asset_type = _compile_payload(
+            code,
+            body.get("metadata", current.get("metadata")),
+            body=merged_body,
+            user_id=current_user_id(),
+        )
         payload = dict(body)
         payload.update({
             "code": code,
             "metadata": metadata,
-            "asset_type": "portfolio_strategy" if manifest.get("strategyType") == "portfolio" else "script",
+            "asset_type": asset_type,
         })
         ok = get_script_source_service().update_source(source_id, current_user_id(), payload)
         if not ok:
@@ -224,7 +274,12 @@ def restore_strategy_source_version(source_id: int, version_id: int):
     source = get_script_source_service().get_source(source_id, user_id=current_user_id())
     if _is_hidden_source(source):
         return error(403, "Hidden marketplace source cannot be restored", http=403)
-    restored = get_script_source_service().restore_version(version_id, current_user_id())
+    from app.services.open_python import OpenPythonPolicyError
+
+    try:
+        restored = get_script_source_service().restore_version(version_id, current_user_id())
+    except OpenPythonPolicyError as exc:
+        return error(403, str(exc), http=403)
     if not restored:
         return error(500, "restore_strategy_source_version failed", http=500)
     return envelope(_project_source(restored, include_code=True), message="restored")

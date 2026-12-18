@@ -200,6 +200,12 @@ class StrategyEventSubscriptionPlanner:
         strategy = StrategyService().get_strategy(int(strategy_id))
         if not strategy or str(strategy.get("status") or "").lower() != "running":
             return set()
+        from app.services.open_python import is_open_python_strategy
+
+        if is_open_python_strategy(strategy):
+            # Open Python strategies own their own execution loop inside trading-worker
+            # rather than distributed closed-bar evaluator batches.
+            return set()
         _source_version_id, code = TradingExecutor._load_source(strategy)
         program = inspect_strategy_v2(code)
         user_id = int(strategy.get("user_id") or 0)

@@ -311,3 +311,17 @@ def test_agent_start_and_log_scopes():
     assert start["x-scope-class"] == "T"
     assert any(p["name"] == "Idempotency-Key" and p["required"] for p in start["parameters"])
     assert paths[prefix + "logs"]["get"]["x-scope-class"] == "R"
+
+
+def test_open_python_agent_request_contracts():
+    spec = json.loads((BACKEND_ROOT / "docs/agent/agent-openapi.json").read_text(encoding="utf-8"))
+    schemas = spec["components"]["schemas"]
+    for name in ("StrategyDeploymentRequest", "StrategyDeploymentPatch"):
+        props = schemas[name]["properties"]
+        assert props["openPython"]["$ref"] == "#/components/schemas/OpenPythonOptions"
+        assert "open_python" in props["runtimeMode"]["enum"]
+    for name in ("StrategySourceWriteRequest", "StrategySourcePatchRequest"):
+        assert "open_python" in schemas[name]["properties"]["asset_type"]["enum"]
+    compile_op = spec["paths"]["/api/agent/v1/strategy-sources/compile"]["post"]
+    assert compile_op["x-scope-class"] == "W"
+    assert "runtimeMode" in compile_op["requestBody"]["content"]["application/json"]["schema"]["properties"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -44,9 +45,27 @@ class StrategyV2DeploymentService:
             "id": source_id,
             "source_version_id": source_version_id,
         }
+        source_metadata = self._object(source.get("metadata"))
+        from app.services.open_python import OpenPythonPolicyError, is_open_python_source, require_open_python_authorized
+
+        if is_open_python_source(payload) and not is_open_python_source(source):
+            raise StrategyV2ContractError("openPython.sourceRequired")
+        if is_open_python_source(source):
+            if source_metadata.get("code_hidden") or source_metadata.get("hide_code") or source_metadata.get("marketplace_adaptation"):
+                raise StrategyV2ContractError("openPython.trustedSourceRequired")
+            try:
+                require_open_python_authorized(int(user_id))
+            except OpenPythonPolicyError as exc:
+                raise StrategyV2ContractError(str(exc)) from exc
+            return self._save_open_python(
+                user_id=int(user_id),
+                payload=payload,
+                source=source,
+                source_metadata=source_metadata,
+                strategy_id=strategy_id,
+            )
         program = inspect_strategy_v2(str(source.get("code") or ""))
         manifest = program.manifest
-        source_metadata = self._object(source.get("metadata"))
         adaptation = self._object(source_metadata.get("marketplace_adaptation"))
         if adaptation.get("requires_backtest") and not self._has_current_version_backtest(
             user_id=int(user_id),
@@ -399,6 +418,172 @@ class StrategyV2DeploymentService:
                 "brokerAccounts.forthright.lotUnavailable:"
                 f"symbols={','.join(unavailable_lot_symbols)}",
             )
+        return deployment_id
+
+    def _save_open_python(
+        self,
+        *,
+        user_id: int,
+        payload: dict[str, Any],
+        source: dict[str, Any],
+        source_metadata: dict[str, Any],
+        strategy_id: int | None = None,
+    ) -> int:
+        from app.services.open_python import (
+            OPEN_PYTHON_RUNTIME_MODE,
+            OpenPythonPolicyError,
+            inspect_open_python_source,
+            resolve_project_path,
+            resolve_python_executable,
+        )
+
+        execution_mode = str(payload.get("executionMode") or "signal").strip().lower()
+        if execution_mode not in {"signal", "live"}:
+            raise StrategyV2ContractError("strategyV2.invalidExecutionMode")
+        if execution_mode == "live" and not is_live_trading_enabled():
+            raise StrategyV2ContractError("strategyV2.liveTradingDisabled")
+
+        name = str(payload.get("name") or source.get("name") or "").strip()
+        if not name:
+            raise StrategyV2ContractError("strategyV2.nameRequired")
+        initial_capital = float(payload.get("initialCapital") or 0)
+        if not math.isfinite(initial_capital) or initial_capital <= 0:
+            raise StrategyV2ContractError("strategyV2.invalidInitialCapital")
+
+        if any(payload.get(key) for key in ("equityTakeProfitPct", "equityStopLossPct")):
+            raise StrategyV2ContractError("openPython.equityLimitsUnsupported")
+        open_cfg = self._object(payload.get("openPython") or payload.get("open_python"))
+        # Deployment options configure process supervision, never source permissions.
+        if set(open_cfg) - {
+            "project_path", "projectPath", "entrypoint", "entryPoint", "python_executable", "pythonExecutable",
+            "tick_interval_seconds", "tickIntervalSeconds", "stop_grace_seconds", "stopGraceSeconds", "max_restarts",
+        }:
+            raise StrategyV2ContractError("strategyV2.unsupportedFields")
+        merged_meta = {**source_metadata, **open_cfg}
+        try:
+            if merged_meta.get("project_path") or merged_meta.get("projectPath"):
+                resolve_project_path(str(merged_meta.get("project_path") or merged_meta.get("projectPath")))
+            if merged_meta.get("python_executable") or merged_meta.get("pythonExecutable"):
+                resolve_python_executable(str(merged_meta.get("python_executable") or merged_meta.get("pythonExecutable")))
+            inspected = inspect_open_python_source(str(source.get("code") or ""), metadata=merged_meta)
+        except OpenPythonPolicyError as exc:
+            raise StrategyV2ContractError(str(exc)) from exc
+
+        manifest_metadata = inspected["manifest"]
+        markets = tuple(manifest_metadata.get("markets") or ("USStock",))
+        credential_id = int(payload.get("credentialId") or 0)
+        exchange_id = self._credential_exchange(user_id, credential_id) if execution_mode == "live" else ""
+        if execution_mode == "live" and not exchange_id:
+            raise StrategyV2ContractError("strategyV2.credentialRequired")
+        self._validate_execution_account(markets, exchange_id, execution_mode)
+
+        leverage_enabled = bool(payload.get("leverageEnabled"))
+        leverage = float(payload.get("leverage") or 1)
+        if not math.isfinite(leverage) or leverage > min(PLATFORM_MAX_LEVERAGE, manifest_metadata["maxLeverage"]):
+            raise StrategyV2ContractError("strategyV2.leverageExceedsStrategyLimit")
+        if leverage_enabled and not self._supports_contract_leverage(manifest_metadata):
+            raise StrategyV2ContractError("strategyV2.leverageCryptoSwapOnly")
+        if leverage_enabled and not manifest_metadata.get("leverageAllowed"):
+            raise StrategyV2ContractError("strategyV2.leverageNotAllowed")
+        leverage = max(1.0, leverage if leverage_enabled else 1.0)
+
+        requested_direction = payload.get("directionMode") or payload.get("direction_mode") or manifest_metadata.get("directionMode") or "long_only"
+        direction_mode = normalize_direction_mode(requested_direction)
+        if not direction_mode or direction_mode != normalize_direction_mode(manifest_metadata["directionMode"]):
+            raise StrategyV2ContractError("strategyV2.directionModeMismatch")
+        position_side = direction_mode_position_side(direction_mode)
+        notification_config = {
+            "channels": list(payload.get("notificationChannels") or []),
+            "targets": payload.get("notificationTargets") or {},
+        }
+        instruments = (manifest_metadata.get("universe") or {}).get("instruments") or []
+        products = self._validate_manifest_products(manifest_metadata, exchange_id, execution_mode)
+        currency = self._validate_live_quote_currency(
+            markets=markets, instruments=instruments, products=products, execution_mode=execution_mode,
+        )
+        primary_symbol = str((instruments[0] if instruments else {}).get("symbol") or "DYNAMIC")
+        manifest_market_type = str((instruments[0] if instruments else {}).get("market_type") or "spot").lower()
+        driving_freq = str(manifest_metadata.get("drivingFrequency") or "1s")
+
+        normalized_open_cfg = {
+            "project_path": str(merged_meta.get("project_path") or merged_meta.get("projectPath") or "").strip(),
+            "entrypoint": str(merged_meta.get("entrypoint") or merged_meta.get("entryPoint") or "").strip(),
+            "python_executable": str(merged_meta.get("python_executable") or merged_meta.get("pythonExecutable") or "").strip(),
+            "tick_interval_seconds": max(0.05, float(merged_meta.get("tick_interval_seconds") or merged_meta.get("tickIntervalSeconds") or 1.0)),
+            "stop_grace_seconds": max(1.0, min(60.0, float(merged_meta.get("stop_grace_seconds") or merged_meta.get("stopGraceSeconds") or 10.0))),
+            "max_restarts": max(0, min(20, int(merged_meta.get("max_restarts") if merged_meta.get("max_restarts") is not None else 5))),
+        }
+
+        runtime_config = {
+            "api_version": 2,
+            "runtime_mode": OPEN_PYTHON_RUNTIME_MODE,
+            "instrument_products": products,
+            "quote_currency": currency,
+            "open_python": normalized_open_cfg,
+            "script_source_id": int(source.get("id") or 0),
+            "script_source_version_id": int(source.get("source_version_id") or 0),
+            "strategy_manifest": manifest_metadata,
+            "symbol": primary_symbol,
+            "market_type": manifest_market_type,
+            "initial_capital": initial_capital,
+            "leverage_enabled": leverage_enabled,
+            "leverage": leverage,
+            "params": dict(payload.get("params") or {}),
+            "credential_id": credential_id or None,
+            "exchange_id": exchange_id,
+            "direction_mode": direction_mode,
+            "position_side": position_side,
+            "ai_decision_filter": bool(payload.get("aiDecisionFilter")),
+        }
+        market_category = markets[0] if len(markets) == 1 else "Mixed"
+        exchange_config = {"credential_id": credential_id, "exchange_id": exchange_id} if credential_id else {}
+        source_version_id = int(source.get("source_version_id") or 0)
+
+        with get_db_connection() as db:
+            cur = db.cursor()
+            values = (
+                name,
+                market_category,
+                execution_mode,
+                json.dumps(notification_config, ensure_ascii=False),
+                primary_symbol,
+                driving_freq,
+                initial_capital,
+                int(leverage),
+                manifest_market_type,
+                json.dumps(exchange_config, ensure_ascii=False),
+                json.dumps(runtime_config, ensure_ascii=False),
+                source_version_id,
+            )
+            if strategy_id:
+                cur.execute(
+                    """
+                    UPDATE qd_strategies_trading
+                    SET strategy_name = ?, market_category = ?, execution_mode = ?, notification_config = ?,
+                        symbol = ?, timeframe = ?, initial_capital = ?, leverage = ?, market_type = ?,
+                        exchange_config = ?, trading_config = ?, source_version_id = ?, strategy_type = 'StrategyV2',
+                        updated_at = NOW()
+                    WHERE id = ? AND user_id = ? AND status = 'stopped'
+                    """,
+                    (*values, int(strategy_id), int(user_id)),
+                )
+                if not cur.rowcount:
+                    raise StrategyV2ContractError("strategyV2.strategyNotFound")
+                deployment_id = int(strategy_id)
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO qd_strategies_trading
+                      (user_id, strategy_name, strategy_type, market_category, execution_mode,
+                       notification_config, status, symbol, timeframe, initial_capital, leverage,
+                       market_type, exchange_config, trading_config, source_version_id, created_at, updated_at)
+                    VALUES (?, ?, 'StrategyV2', ?, ?, ?, 'stopped', ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                    """,
+                    (int(user_id), *values),
+                )
+                deployment_id = int(cur.lastrowid or 0)
+            db.commit()
+            cur.close()
         return deployment_id
 
     @staticmethod
