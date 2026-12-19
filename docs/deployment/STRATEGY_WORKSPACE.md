@@ -31,6 +31,8 @@ In a new project try `uv init --bare`, `uv add pandas`, then `uv run python stra
 
 Enter a project-relative Python path. Preview the working file before overwriting it. Review either the working file or the file at HEAD and confirm replacement of the editor draft. Save, validation, deployment and start use the existing platform workflow. Import copies a single source file. The workspace environment and modules are never mounted into trading processes. For trusted multi-file deployments provision a separately reviewed runtime directory as described in [Open Python](../trading/OPEN_PYTHON_STRATEGIES.md).
 
+For a reviewed single-file US stock strategy, preview the file and choose **Open Python → Check and save new source**. The server requires an active administrator and `OPEN_PYTHON_STRATEGIES_ENABLED=true`. Review the saved source ID and initial capital in USD, then choose **Create stopped signal strategy** only if authorized. This creates a separate signal deployment with no credentials and no automatic restarts. Verify the ID and stopped status in Strategy Management. Syntax and entry-point checks do not verify dependencies. Open Python runs without a sandbox.
+
 ## Upstream updates
 
 ```sh

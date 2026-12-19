@@ -72,6 +72,8 @@ def on_tick(ctx):
 
 ## 4. 从工作区到停止状态的部署
 
+已审核的美股单文件策略可在预览后选择「Open Python → 检查并另存源码」。服务端要求有效管理员权限和 `OPEN_PYTHON_STRATEGIES_ENABLED=true`。核对源码编号和美元初始资金，仅在获得授权后点击「创建信号策略（不启动）」。新策略不带交易凭据，自动重启次数为零。到策略管理核对策略编号和停止状态。语法和入口检查不验证依赖，Open Python 启动后没有沙箱隔离。
+
 1. 在策略编辑器打开「项目工作区」。指定管理员可通过 GitHub App 设备码读取私库。审查代码与依赖后在终端运行 `uv sync --locked`，用模拟上下文测试。点击「查看已提交版本」并确认导入仅替换单文件草稿，不传递 `.venv`、其他模块或运行模式。工作区令牌与 Agent Token 不通用。
 2. 如获授权使用 [Agent Gateway](../agent/agent-openapi.json)，使用管理员名下的 Agent Token 和 W 权限。写操作带 `Idempotency-Key`，同一请求重试复用，不同操作另取。下面是单文件 Open Python 的最小请求。先将其中的 `runtimeMode`、`metadata`、`code` 发往 `POST /api/agent/v1/strategy-sources/compile`，检查返回的 `manifest.runtimeMode`、`handlers`、`universe` 和 `param_schema`。编译不执行导入或验证依赖。
 

@@ -74,8 +74,22 @@
               <a-popconfirm :title="$t('overwrite')" @confirm="apply">
                 <a-button type="primary" :disabled="busy">{{ $t('import') }}</a-button>
               </a-popconfirm>
+              <a-button :disabled="busy" @click="pythonVisible = !pythonVisible">Open Python</a-button>
             </div>
             <pre v-if="output || preview">{{ preview ? preview.code : output }}</pre>
+            <template v-if="preview && pythonVisible">
+              <a-alert type="warning" show-icon :message="$t('pythonWarning')" />
+              <div v-if="!sourceId" class="line">
+                <a-input v-model.trim="sourceName" :disabled="busy" :placeholder="$t('sourceName')" :max-length="80" />
+                <a-button type="primary" :disabled="busy || !sourceName" @click="savePreview">{{ $t('savePython') }}</a-button>
+              </div>
+              <a-alert v-else type="success" show-icon :message="$t('savedPython', { id: sourceId, name: sourceName })" />
+              <div v-if="sourceId && !signalId" class="line">
+                <label>{{ $t('capital') }} <a-input-number v-model="capital" :disabled="busy" :min="0.01" /></label>
+                <a-button :disabled="busy || !capital" @click="savePreview">{{ $t('createSignal') }}</a-button>
+              </div>
+              <a-alert v-if="signalId" type="success" show-icon :message="$t('savedSignal', { id: signalId })" />
+            </template>
             <div class="line">
               <a-button icon="code" @click="terminal ? stop() : start()">{{ $t(terminal ? 'close' : 'terminal') }}</a-button>
               <a-popconfirm :title="$t('review')" @confirm="run('sync')">
@@ -92,6 +106,8 @@
 </template>
 
 <script>
+import { compileScriptSource, createScriptSource, createStrategy } from '@/api/strategy'
+import { savePython, createSignal } from './openPython'
 import messages from './messages'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -123,6 +139,11 @@ device: '',
 output: '',
 error: '',
 preview: null,
+      pythonVisible: false,
+      sourceId: null,
+      signalId: null,
+      sourceName: '',
+      capital: 10000,
 version: ''
     }
   },
@@ -131,6 +152,7 @@ version: ''
   deactivated () { this.close() },
   methods: {
     open () {
+      if (this.busy) return
       this.clearPreview()
       this.visible = true
       this.run('list').then(() => { if (this.name && this.visible) this.run('status') })
@@ -143,6 +165,8 @@ version: ''
       this.device = ''
     },
     clearPreview () {
+      this.pythonVisible = false
+      this.sourceId = this.signalId = null
       this.preview = null
       this.version = this.output = ''
     },
@@ -157,6 +181,23 @@ version: ''
     apply () {
       this.$emit('import', this.preview.code)
       this.close()
+    },
+    async savePreview () {
+      if (this.busy || !this.preview || this.signalId) return
+      this.busy = true
+      this.error = ''
+      try {
+        if (this.sourceId) {
+          this.signalId = await createSignal(this.sourceId, this.sourceName, this.capital, createStrategy)
+        } else {
+          this.sourceId = await savePython(this.preview.code, this.sourceName, compileScriptSource, createScriptSource)
+        }
+      } catch (err) {
+        const key = err.response?.data?.msg || err.message
+        this.error = this.$te(key) ? this.$t(key) : key || this.$t('failed')
+      } finally {
+        this.busy = false
+      }
     },
     verifyDevice () {
       if (navigator.clipboard) navigator.clipboard.writeText(this.device).catch(() => {})
@@ -223,6 +264,8 @@ version: ''
           this.device = this.login = ''
           this.connected = false
         } else if (action === 'read' || action === 'revision') {
+          this.clearPreview()
+          this.sourceName = name
           this.preview = data
           this.version = data.version || ''
         } else {

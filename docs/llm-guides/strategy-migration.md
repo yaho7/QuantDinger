@@ -72,6 +72,8 @@ With increasing timestamps and 20 closes at 100, a final 101 should produce `Tru
 
 ## 4. From workspace to stopped deployment
 
+For a reviewed single-file US stock strategy, preview the file and choose **Open Python → Check and save new source**. The server requires an active administrator and `OPEN_PYTHON_STRATEGIES_ENABLED=true`. Review the saved source ID and initial capital in USD, then choose **Create stopped signal strategy** only if authorized. This creates a separate signal deployment with no credentials and no automatic restarts. Verify the ID and stopped status in Strategy Management. Syntax and entry-point checks do not verify dependencies. Open Python runs without a sandbox.
+
 1. Open **Project workspace** in the strategy editor. The designated administrator can read private repos via GitHub App device authorization. Review code and dependencies before `uv sync --locked`. Test with a fake context. Preview HEAD and confirm import to replace the draft with one file. Import does not transfer the virtual environment, other modules or runtime selection. Workspace and Agent tokens serve different APIs.
 2. When authorized to use the [Agent Gateway](../agent/agent-openapi.json), use an admin-owned Agent Token with W scope. Send an `Idempotency-Key` for writes. Reuse it for retries of the same request only. For this minimal single-file Open Python example send `runtimeMode`, `metadata` and `code` to `POST /api/agent/v1/strategy-sources/compile`. Check the returned manifest's runtime mode, handlers and universe plus `param_schema`. Compilation does not run imports or verify packages.
 
